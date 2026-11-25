@@ -64,6 +64,12 @@ const STATUS_PATH = path.join(PERSIST_DIR, 'sihf-sync-status.json')
 
 const SIHF_BASE = 'https://data.sihf.ch/statistic/api/cms/gameoverview'
 
+// data.sihf.ch blockt unbekannte/Bot-User-Agents mit HTTP 403. Ein Browser-UA
+// wird wie ein regulärer Seitenaufruf behandelt. Überschreibbar per Env, falls
+// SIHF den Wert erneut ändert.
+const SYNC_USER_AGENT = process.env.SIHF_USER_AGENT
+  || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
 // sihfId (SIHF-interne Team-ID) -> produktive Team-ID (server/data/db.json).
 // Identische, bereits validierte Tabelle wie in
 // server/scripts/generate-historical-h2h.js (bewusst dupliziert, siehe dort).
@@ -85,7 +91,7 @@ const CHECK_WINDOW_FUTURE_DAYS = 3
 
 function httpGetJson(url, { timeoutMs = 10000 } = {}) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': 'nl-tracker-sync/1.0' } }, (res) => {
+    const req = https.get(url, { headers: { 'User-Agent': SYNC_USER_AGENT } }, (res) => {
       let body = ''
       res.on('data', (c) => { body += c })
       res.on('end', () => {
@@ -129,10 +135,16 @@ async function fetchSihfGame(gameId, { retries = 2, log } = {}) {
       return res
     } catch (e) {
       lastErr = e
-      if (attempt < retries) {
+      // Nur temporäre Fehler wiederholen: Timeout/Netzwerkfehler (kein status),
+      // 5xx oder 429. 4xx (403/401/400 …) sind nicht transient - sofort werfen,
+      // sonst drei sinnlose Versuche pro Spiel bei einem Block/Auth-Fehler.
+      const retriable = !e.status || e.status >= 500 || e.status === 429
+      if (retriable && attempt < retries) {
         const backoff = 500 * Math.pow(2, attempt)
         log && log(`  ⚠ Fehler beim Abruf von ${gameId} (Versuch ${attempt + 1}/${retries + 1}): ${e.message} - erneuter Versuch in ${backoff}ms`)
         await sleep(backoff)
+      } else {
+        throw e
       }
     }
   }

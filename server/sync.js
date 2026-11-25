@@ -54,6 +54,11 @@ const PLAYERS_URL = `${NL_API_BASE}/player?lang=de-CH`
 // (Cache-Control: max-age=600) - häufigeres Pollen bringt nichts.
 export const DEFAULT_NL_SYNC_INTERVAL_MIN = 30
 
+// Browser-User-Agent: öffentliche Liga-/SIHF-APIs blocken Bot-UAs teils mit
+// HTTP 403. Überschreibbar per Env (SIHF_USER_AGENT), falls erneut nötig.
+const SYNC_USER_AGENT = process.env.SIHF_USER_AGENT
+  || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
 // ============================================================================
 // HTTP
 // ============================================================================
@@ -111,7 +116,7 @@ export async function fetchJson(url, {
     try {
       res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'nl-tracker-sync/1.0', Accept: 'application/json' },
+        headers: { 'User-Agent': SYNC_USER_AGENT, Accept: 'application/json' },
       })
     } catch (e) {
       // Netzwerkfehler oder Timeout (AbortError) - beides transient.

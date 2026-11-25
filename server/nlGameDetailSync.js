@@ -73,13 +73,18 @@ const REGULATION_PERIOD_SECONDS = 1200
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)) }
 
+// Browser-User-Agent: öffentliche Liga-/SIHF-APIs blocken Bot-UAs teils mit
+// HTTP 403. Überschreibbar per Env (SIHF_USER_AGENT), falls erneut nötig.
+const SYNC_USER_AGENT = process.env.SIHF_USER_AGENT
+  || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
 async function fetchJson(url, { timeoutMs = 10000 } = {}) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'nl-tracker-sync/1.0', Accept: 'application/json' },
+      headers: { 'User-Agent': SYNC_USER_AGENT, Accept: 'application/json' },
     })
     if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} von ${url}`), { status: res.status })
     return await res.json()
