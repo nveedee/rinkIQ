@@ -21,7 +21,7 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
    - Ergebnis im Health-Report ergänzen. Im `model-health`-Skill festhalten, dass live und rekonstruiert künftig immer getrennt ausgewiesen werden.
    - Falls ein Leak gefunden wird: STOPP, mir berichten, nichts weiter ändern.
 - [x] **1. Repo erkunden:** Modellpipeline (ELO, Pre-Season-ELO, SOG-Allowed, MC-10k-Simulation, mvprior, b2b), Snapshot-/Versionslogik, server/scripts/backtest-*. Fasse kurz zusammen, wo was liegt, bevor du etwas änderst.
-- [ ] **2. Walk-Forward-Evaluationsskript** bauen (oder das bestehende erweitern), das Varianten gegeneinander rechnet:
+- [x] **2. Walk-Forward-Evaluationsskript** bauen (oder das bestehende erweitern), das Varianten gegeneinander rechnet:
    - auf historischen SIHF-Saisons (wie modelD)
    - auf 2026/27, streng chronologisch. Die Varianten werden selbst walk-forward neu berechnet und nicht aus den Snapshots gelesen. Die Baseline wird gleich berechnet, damit der Vergleich fair ist.
    - Kennzahlen: Brier, LogLoss, ECE (10 Bins), Accuracy, Bias, getrennt nach REG/OT-SO, Ausgabe als JSON wie backtest-preseason-h2h-result.json
@@ -63,4 +63,15 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
 - **Sim/Tore:** src/playoffSim.js (`computeFixtures`, `CALIBRATION` Heim 3.0496/Auswärts 2.5309, supremacySlope 4, SOG-Adj weight 0.15, `simulateGameResult` 10k-MC). **b2b:** src/restDays.js (±0.04).
 - **Snapshots/Versionen:** server/scripts/predictions.js (`ensurePredictionSnapshots` live, `rebuildFinalGameSnapshots` walk-forward, `buildModelVersion`).
 - **Backtest-Harness:** server/scripts/backtesting/ (`run.js`→public/backtest-results.json, `predictors.js` v0/v1/v2/v2_sog/v3/production_reference walk-forward, `stats.js` Bootstrap/ECE, `loadHistorical.js` 9 Saisons, `modelVersions.js`). **Lücke:** läuft nur auf Archiv, nicht auf 2026/27, kein REG/OT-SO-Split → Schritt 2.
+
+### Schritt 2 – Walk-Forward-Evaluationsmotor (2026-12-04)
+- Neue Dateien (nur additiv, predictors.js/run.js/src unberührt → alle 11 bestehenden Backtest-Tests grün):
+  - `server/scripts/backtesting/loadCurrentSeason.js` – normalisiert db.json-Finals ins Archiv-Schema (goalie-basiertes SOG-Allowed, `resolveCurrentSeasonPrior` = mvprior wie Produktion).
+  - `variantEngine.js` – EIN config-getriebener, leak-freier Walk-Forward-Prädiktor für beide Datensätze (Baseline-Config = Produktion; Hooks für recal/otShrink/adaptive Tore/Heimvorteil/K-Schedule scaffolded).
+  - `variantConfigs.js` – VARIANTS-Registry (VARIANTS[0]=Baseline).
+  - `evalVariants.js` – Runner: Metriken Brier/LogLoss/ECE(10-Bin)/Accuracy/Bias overall + REG/OT-SO-Split, paired Brier-Bootstrap, Cross-Check vs production_reference → `variant-eval-result.json`.
+  - `stats.js`: `bootstrapBrierDelta()` ergänzt (gepaart, für Schritt 4).
+  - `variantEngine.test.js` – Determinismus, [0,1], Leak-Test (auch mit Recalibration), read-only db.json. Lauf: `node --test server/scripts/backtesting/variantEngine.test.js` (5/5 grün; wird auch vom bloßen `npm test` erfasst). package.json bewusst nicht angefasst (hat eine fremde, uncommittete Änderung).
+- **Validierung:** Baseline reproduziert `production_reference` auf historical-core exakt (Brier 0.2317, LogLoss 0.6555, Acc 61.37%, n=2620) → kein Duplikations-Drift. ECE weicht bewusst ab (10-Bin vs. Fein-Buckets).
+- **Baseline-Zahlen:** historical-core Brier 0.2317 / 2026/27 Brier 0.2199 (walk-forward neu, nicht aus Snapshots; deckt sich mit Health-Report 0.2207). REG-Brier 0.2236/0.2131, OT-SO-Brier 0.2627/0.2483 (Extra-Time ≈ Münzwurf).
  

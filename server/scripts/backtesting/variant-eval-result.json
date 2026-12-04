@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-12-04T09:42:45.937Z",
+  "datasets": [
+    {
+      "label": "historical-core",
+      "n": 2620,
+      "priorSource": null
+    },
+    {
+      "label": "2026/27",
+      "n": 180,
+      "priorSource": "marketValue"
+    }
+  ],
+  "variants": [
+    {
+      "id": "baseline",
+      "name": "Produktion (ELO+Prior+SOG+Poisson+b2b)",
+      "config": {},
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6137,
+            "brier": 0.2317,
+            "logLoss": 0.6555,
+            "ece": 0.0245,
+            "bias": -0.0147
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6423,
+            "brier": 0.2236,
+            "logLoss": 0.6385,
+            "ece": 0.0405,
+            "bias": -0.0359
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5037,
+            "brier": 0.2627,
+            "logLoss": 0.7208,
+            "ece": 0.1021,
+            "bias": 0.0668
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.6556,
+            "brier": 0.2199,
+            "logLoss": 0.6308,
+            "ece": 0.0539,
+            "bias": -0.011
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.6828,
+            "brier": 0.2131,
+            "logLoss": 0.6164,
+            "ece": 0.073,
+            "bias": -0.0283
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5429,
+            "brier": 0.2483,
+            "logLoss": 0.6903,
+            "ece": 0.1058,
+            "bias": 0.0606
+          }
+        }
+      }
+    }
+  ],
+  "comparisons": [],
+  "crossCheck": {
+    "note": "Baseline (dieser Motor) vs. production_reference aus public/backtest-results.json, jeweils historical core. Brier/LogLoss/Accuracy stimmen auf 4 Nachkommastellen überein (Motor reproduziert die Produktion). ECE weicht BEWUSST ab: hier 10-Bin-Heim-ECE (Plan Schritt 2), dort favoriten-gefaltete Fein-Buckets (computeFineECE) - keine Diskrepanz.",
+    "baselineThis": {
+      "brier": 0.2317,
+      "logLoss": 0.6555,
+      "accuracy": 0.6137,
+      "ece": 0.0245,
+      "n": 2620
+    },
+    "productionReference": {
+      "brier": 0.2317,
+      "logLoss": 0.6555,
+      "accuracy": 0.6137,
+      "ece": 0.011,
+      "n": 2620
+    }
+  }
+}

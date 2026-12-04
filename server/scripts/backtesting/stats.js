@@ -132,6 +132,37 @@ export function bootstrapLogLossDelta(pairsA, pairsB, { resamples = 2000, seed =
   return { n, ci95: [lo, hi], pctBBetter, meanDelta, observedDelta }
 }
 
+// Analog zu bootstrapLogLossDelta, aber für die BRIER-Differenz (Plan
+// Schritt 4: "Bootstrap-CI, gepaart, für die Brier-Differenz"). Gepaart =
+// dieselben Spiel-Indizes für A und B pro Resample. Negatives Delta = B
+// besser (niedrigerer Brier). observedDelta = Brier(B) - Brier(A).
+export function bootstrapBrierDelta(pairsA, pairsB, { resamples = 1000, seed = 7 } = {}) {
+  if (pairsA.length !== pairsB.length || pairsA.length === 0) {
+    return { n: pairsA.length, ci95: null, pctBBetter: null, meanDelta: null, observedDelta: null }
+  }
+  const n = pairsA.length
+  const rng = mulberry32(seed)
+  const brierOf = (pairs, idxs) => {
+    let s = 0
+    for (const i of idxs) s += (pairs[i].p - pairs[i].y) ** 2
+    return s / idxs.length
+  }
+  const deltas = new Array(resamples)
+  for (let r = 0; r < resamples; r++) {
+    const idxs = new Array(n)
+    for (let i = 0; i < n; i++) idxs[i] = Math.floor(rng() * n)
+    deltas[r] = brierOf(pairsB, idxs) - brierOf(pairsA, idxs)
+  }
+  deltas.sort((x, y) => x - y)
+  const lo = deltas[Math.floor(0.025 * resamples)]
+  const hi = deltas[Math.ceil(0.975 * resamples) - 1]
+  const pctBBetter = deltas.filter((d) => d < 0).length / resamples
+  const meanDelta = deltas.reduce((s, d) => s + d, 0) / resamples
+  const allIdx = Array.from({ length: n }, (_, i) => i)
+  const observedDelta = brierOf(pairsB, allIdx) - brierOf(pairsA, allIdx)
+  return { n, ci95: [lo, hi], pctBBetter, meanDelta, observedDelta }
+}
+
 // Für wie viele der übergebenen Saisons hat B eine niedrigere LogLoss als A
 // (Abschnitt 8: "in wie vielen Saisons besser"). `perSeasonPairs`:
 // Map(season -> { a: [{p,y}], b: [{p,y}] }).
