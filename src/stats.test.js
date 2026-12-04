@@ -129,7 +129,7 @@ test('fmtPct/fmtNum/fmtChf/plusMinusStr: null-Werte liefern "–" statt NaN/unde
   assert.equal(fmtNum(null), '–')
   assert.equal(fmtChf(null), '–')
   assert.equal(fmtPct(0.5), '50.0%')
-  assert.equal(fmtChf(1250000), "1'250'000")
+  assert.equal(fmtChf(1250000), '1’250’000')
   assert.equal(plusMinusStr(3), '+3')
   assert.equal(plusMinusStr(-2), '-2')
   assert.equal(plusMinusStr(0), '0')
