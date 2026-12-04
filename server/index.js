@@ -13,6 +13,7 @@ import {
   isAuthConfigured, loginAllowed, resetLoginAttempts, getAdminConfig, SESSION_COOKIE,
 } from './auth.js'
 import { refreshProjectionSnapshot } from './projectionSnapshot.js'
+import { sendServerError } from './httpErrors.js'
 
 const { runSync: runSihfSync, runDiscover: runSihfDiscover, readSyncStatus } = sihfSync
 
@@ -438,7 +439,7 @@ app.get('/api/games/:gameId/replay', async (req, res) => {
     const liveState = await buildRealGameReplayState(game, elapsedSeconds, { log: (...a) => console.log('[REPLAY]', ...a) })
     res.json(liveState)
   } catch (e) {
-    res.status(422).json({ error: 'Historischer Replay für dieses Spiel nicht möglich', message: e.message })
+    sendServerError(res, 422, 'Historischer Replay für dieses Spiel nicht möglich', e, { tag: 'REPLAY' })
   }
 })
 
@@ -457,7 +458,7 @@ app.get('/api/games/:gameId/replay/timeline', async (req, res) => {
     const timeline = await buildRealGameReplayTimeline(game, { log: (...a) => console.log('[REPLAY]', ...a) })
     res.json(timeline)
   } catch (e) {
-    res.status(422).json({ error: 'Historischer Replay für dieses Spiel nicht möglich', message: e.message })
+    sendServerError(res, 422, 'Historischer Replay für dieses Spiel nicht möglich', e, { tag: 'REPLAY' })
   }
 })
 
@@ -470,7 +471,7 @@ app.get('/api/games/:gameId/live', async (req, res) => {
     if (!liveState) return res.status(404).json({ error: 'Kein Live-Zustand für dieses Spiel verfügbar' })
     res.json(liveState)
   } catch (e) {
-    res.status(502).json({ error: 'SIHF momentan nicht erreichbar.', message: e.message })
+    sendServerError(res, 502, 'SIHF momentan nicht erreichbar.', e, { tag: 'LIVE' })
   }
 })
 
