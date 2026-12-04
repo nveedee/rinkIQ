@@ -469,9 +469,12 @@ function writeDb(db) { writeJsonAtomic(DB_PATH, db) }
 // Kandidaten: lokal `status:'final'`, `externalId` gesetzt (== NL-API-
 // gameId, von server/sync.js gepflegt), noch KEIN `nlDetailSyncedAt`
 // (Einmaligkeit, siehe Kommentar oben).
-function findCandidates(db, limit) {
+function findCandidates(db, limit, force = false) {
   return db.games
-    .filter((g) => g.status === 'final' && g.externalId && !g.nlDetailSyncedAt)
+    // force=true: ALLE final-Spiele neu syncen (Resync, z.B. um nachträglich
+    // ergänzte Felder wie Feldspieler-TOI/abgeleitete Torhüter-Entscheidung in
+    // bereits gesyncte Altspiele zu bringen) - ignoriert das Einmal-Gate.
+    .filter((g) => g.status === 'final' && g.externalId && (force || !g.nlDetailSyncedAt))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) // älteste zuerst - stabile, nachvollziehbare Reihenfolge
     .slice(0, limit)
 }
@@ -479,14 +482,14 @@ function findCandidates(db, limit) {
 // `limit`: siehe DEFAULT_PER_RUN_LIMIT. `write=false` (Dry-Run) mutiert die
 // eingelesene db NICHT auf Platte, berechnet aber alles (für Tests/Debug-
 // Output, siehe Punkt 14 im Auftrag).
-export async function runNlGameDetailSync({ write = true, log = () => {}, limit = DEFAULT_PER_RUN_LIMIT } = {}) {
+export async function runNlGameDetailSync({ write = true, log = () => {}, limit = DEFAULT_PER_RUN_LIMIT, force = false } = {}) {
   const db = readDb()
-  const candidates = findCandidates(db, limit)
+  const candidates = findCandidates(db, limit, force)
   if (candidates.length === 0) {
     log('[NL GAME DETAIL] Keine neuen Spiele zu synchronisieren.')
     return { checked: 0, updated: 0, errors: 0 }
   }
-  log(`[NL GAME DETAIL] ${candidates.length} Spiel(e) ohne Detail-Daten gefunden (Limit ${limit}/Lauf)...`)
+  log(`[NL GAME DETAIL] ${candidates.length} Spiel(e)${force ? ' (Resync erzwungen)' : ' ohne Detail-Daten'} gefunden (Limit ${limit}/Lauf)...`)
 
   let updated = 0, errors = 0
   for (const game of candidates) {

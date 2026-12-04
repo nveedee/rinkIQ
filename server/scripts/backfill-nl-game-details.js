@@ -27,6 +27,7 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)) }
 async function main() {
   const args = process.argv.slice(2)
   const write = args.includes('--write')
+  const force = args.includes('--force') // ALLE final-Spiele neu syncen (Resync, ignoriert das Einmal-Gate)
   const getArg = (name, fallback) => {
     const i = args.indexOf(name)
     return i !== -1 && args[i + 1] ? Number(args[i + 1]) : fallback
@@ -35,20 +36,31 @@ async function main() {
   const batch = getArg('--batch', 20)
   const pauseMs = getArg('--pause-ms', 3000) // Pause zwischen Batches (Höflichkeit ggü. der API, siehe Erkundung: 10-Min-Cache)
 
-  console.log(`[BACKFILL] Historischer NL-Game-Detail-Import${write ? '' : ' (DRY RUN - es wird nichts geschrieben)'}`)
-  console.log(`[BACKFILL] Batch-Grösse ${batch}, Pause ${pauseMs}ms zwischen Batches, max. ${Number.isFinite(max) ? max : 'unbegrenzt'} Spiele gesamt.`)
+  console.log(`[BACKFILL] Historischer NL-Game-Detail-Import${force ? ' (RESYNC erzwungen)' : ''}${write ? '' : ' (DRY RUN - es wird nichts geschrieben)'}`)
 
   let totalUpdated = 0, totalErrors = 0, totalChecked = 0
-  for (;;) {
-    if (totalChecked >= max) { console.log('[BACKFILL] Maximum erreicht, stoppe.'); break }
-    const limit = Math.min(batch, max - totalChecked)
-    const summary = await runNlGameDetailSync({ write, log: (...a) => console.log(...a), limit })
-    totalUpdated += summary.updated
-    totalErrors += summary.errors
-    totalChecked += summary.checked
-    if (summary.checked === 0) { console.log('[BACKFILL] Keine weiteren offenen Spiele - fertig.'); break }
-    if (summary.checked < limit) { console.log('[BACKFILL] Letzter Batch war nicht voll - alle offenen Spiele abgearbeitet.'); break }
-    await sleep(pauseMs)
+  if (force) {
+    // Resync: ein einziger Lauf über ALLE final-Spiele (bis --max). Die
+    // Batch-Schleife unten funktioniert nur, weil erledigte Spiele durch das
+    // Gate aus den Kandidaten fallen - beim Resync fallen sie NICHT raus,
+    // daher hier kein Schleifen-Durchlauf (sonst Endlosschleife). Das
+    // per-Spiel-Tempo (200ms) in runNlGameDetailSync pacet den Lauf.
+    console.log(`[BACKFILL] Resync, max. ${Number.isFinite(max) ? max : 'alle'} Spiele.`)
+    const summary = await runNlGameDetailSync({ write, force, log: (...a) => console.log(...a), limit: max })
+    totalUpdated = summary.updated; totalErrors = summary.errors; totalChecked = summary.checked
+  } else {
+    console.log(`[BACKFILL] Batch-Grösse ${batch}, Pause ${pauseMs}ms zwischen Batches, max. ${Number.isFinite(max) ? max : 'unbegrenzt'} Spiele gesamt.`)
+    for (;;) {
+      if (totalChecked >= max) { console.log('[BACKFILL] Maximum erreicht, stoppe.'); break }
+      const limit = Math.min(batch, max - totalChecked)
+      const summary = await runNlGameDetailSync({ write, log: (...a) => console.log(...a), limit })
+      totalUpdated += summary.updated
+      totalErrors += summary.errors
+      totalChecked += summary.checked
+      if (summary.checked === 0) { console.log('[BACKFILL] Keine weiteren offenen Spiele - fertig.'); break }
+      if (summary.checked < limit) { console.log('[BACKFILL] Letzter Batch war nicht voll - alle offenen Spiele abgearbeitet.'); break }
+      await sleep(pauseMs)
+    }
   }
 
   console.log(`\n[BACKFILL] Abgeschlossen: ${totalChecked} geprüft, ${totalUpdated} ergänzt, ${totalErrors} Fehler.`)
