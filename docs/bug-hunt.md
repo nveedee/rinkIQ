@@ -156,3 +156,31 @@ Reihenfolge = Priorität (Phase B). Severity: P0 falsche Daten/Prognosen sichtba
   - **BUG-01 Plan A** (TOI + Goalie-S/N kanonisch): wartet auf SIHF-Erreichbarkeit (aktuell 403). Bis dahin greift die UI-Markierung «unvollständig».
   - **BUG-02 `--force`-Updates** (react-router-dom@7, vite@8): bewusst NICHT gemacht (Breaking Changes); separat zu planen.
   - Uncommittete Dateien des Nutzers (`package.json`, `server/scripts/sync-sihf.cjs`) wurden **nicht** angefasst/committet (ausserhalb dieses Auftrags).
+
+## Offen / Nachprüfung 2026-12-04
+
+### Aufgabe 2 – SIHF-HTTP-403
+
+- Die lokale Änderung in `server/scripts/sync-sihf.cjs` setzt einen Browser-User-Agent und bricht Discovery nach 15 aufeinanderfolgenden Fehlern ab. Sie behebt den Zugriff nicht nachweislich.
+- Drei schreibfreie Detailabrufe (`20271105000185` bis `20271105000187`) lieferten weiterhin **HTTP 403**. Es wurde kein `runSync`, kein `--write` und kein Backfill ausgeführt.
+- Ursache bleibt offen: Endpoint-/IP-Block, zusätzliche Header oder eine geänderte SIHF-Schnittstelle. Der Resync von 107 unvollständigen Boxscores bleibt blockiert.
+
+### Aufgabe 3 – Sync-Health-Warnung
+
+- Umgesetzt: `runSync` zählt Detail-Requests und Fehler. Bei einer Fehlerquote **über 20%** wird eine Warnung geloggt, im SIHF-Sync-Status gespeichert und unter `/admin/system` angezeigt.
+- Testabdeckung: Warnung bei 2/5 Fehlern und keine Warnung bei exakt 1/5 Fehlern. Der Test verwendet einen isolierten Temp-Datenpfad und echte API-Aufrufe bleiben aus.
+
+### Aufgabe 4 – Backfill
+
+- Nur vorbereitet. Kein Dry-Run, kein `--write`, kein Backup und keine Datenbankänderung ausgeführt. Start erst nach ausdrücklichem Go.
+
+### Aufgabe 5 – Security-Check
+
+- `npm audit --omit=dev`: **4 Produktionswarnungen** (1 high, 3 moderate), 0 critical: `react-router`/`react-router-dom` (High: ReDoS, zusätzlich Open-Redirect-/SSR-Hinweise), sowie `express` über `qs` (moderate DoS-Hinweise).
+- Automatische Behebung würde `react-router-dom` auf Version 7.18.7 anheben und damit einen Major-Update auslösen. Das wurde wegen der Projektregel ausdrücklich nicht ausgeführt. `vite@8` bleibt ebenfalls ungeändert.
+- Manuelle Prüfung: Schreib-Endpunkte verwenden `requireAuth` + CSRF; Login nutzt scrypt, HttpOnly-/SameSite-Cookies und IP-Rate-Limit. Öffentliche Replay-/Live-Routen sind read-only und verwenden Spiel-IDs nur als Lookup-Key. Keine neuen bestätigten P0/P1-Sicherheitslücken gefunden.
+- Offener Prüfpunkt: Das Logout ist nicht zusätzlich mit `requireCsrf` geschützt; SameSite=Lax begrenzt Cross-Site-POSTs, die Schutzkette ist aber uneinheitlich und sollte separat mit einem Regressionstest bewertet werden.
+
+### Aufgabe 6 – Dokumentation
+
+- Die verschobenen Major-Updates (`react-router-dom@7`, `vite@8`) sowie der Status der Aufgaben 2–5 sind hier dokumentiert.

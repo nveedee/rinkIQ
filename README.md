@@ -68,9 +68,22 @@ Danach im Browser **http://localhost:5173** öffnen. Fertig.
 ### Punkte- und ELO-System
 
 - **Tabelle:** Sieg 3, OT/PS-Sieg 2, OT/PS-Niederlage 1, Niederlage 0.
+- **Tiebreaker:** Bei Punktgleichheit gilt die Reihenfolge nach SIHF Art. 71:
+  Punktequotient, Punkte aus den Direktbegegnungen, Tordifferenz und Tore aus
+  allen Spielen, danach die weiteren Direktvergleich-Kriterien. Der Tracker
+  verwendet dafür eine gruppenbasierte Mini-Tabelle; ein separates Kriterium
+  «Anzahl Siege» wird nicht verwendet.
 - **ELO:** Startwert, K-Faktor und Heimvorteil sind in den **Einstellungen**
   anpassbar. Reguläre Siege zählen mit 1,0, OT/PS-Siege mit 0,75 (knappe
   Entscheidungen werden schwächer gewichtet).
+
+### Modell-Health
+
+Die interne Modellprüfung ist unter `/model-health` dokumentiert. Sie weist
+live eingefrorene und nachträglich rekonstruierte Prediction-Snapshots getrennt
+aus und berichtet Brier Score, Log Loss, Kalibrierung, Heim-Bias sowie
+REG-/OT-SO-Splits. Die Prüfung ist beobachtend; gespeicherte Snapshots werden
+nicht nachträglich überschrieben.
 
 ---
 
