@@ -39,7 +39,7 @@ Hake erledigte Schritte ab (`[x]`) und trage jeden Fund in die **Bug-Liste** unt
   - **P0:** falsche Daten oder Prognosen sichtbar, Security-Lücke, Datenverlust — *keine*
   - **P1:** Feature kaputt oder falsche Berechnung in Randfällen — BUG-11, BUG-01
   - **P2:** UI/UX, irreführende Labels, Performance — BUG-02, BUG-03, BUG-04, BUG-05, BUG-12
-  - **P3:** Code-Qualität, Kosmetik / zu prüfen — BUG-06, BUG-07, BUG-08, BUG-09, BUG-10, BUG-13, BUG-14
+  - **P3:** Code-Qualität, Kosmetik — BUG-06, BUG-07, BUG-08, BUG-09, BUG-10, BUG-13, BUG-14
 - [x] STOPP: priorisierte Bug-Liste dem Nutzer gezeigt — **vor Phase C warten auf Go.**
 
 ## Phase C – Fixen (erst nach meinem Go)
@@ -144,3 +144,15 @@ Reihenfolge = Priorität (Phase B). Severity: P0 falsche Daten/Prognosen sichtba
   - **Mini-Tabelle bestätigt:** «Direktbegegnungen» = **alle Spiele unter den punktgleichen Teams gemeinsam** (Punkte summiert), nicht paarweise. Bei ungleicher Anzahl Direktduelle zählt die kleinere Anzahl (früheste Hin-/Rückspiele fallen weg).
   - **Zwei Abweichungen des aktuellen Codes (`stats.js:88-104`):** (a) direkter Vergleich ist **paarweise** statt Mini-Tabelle → bei 3+ Teams nicht transitiv; (b) Code hat als Stufe 2 ein Kriterium **«Anzahl Siege»**, das in Art. 71 **nicht** vorkommt.
   - **Umgesetzt (Go: «SIHF Art. 71 exakt», 2026-12-04):** neue gruppenbasierte `rankStandings(rows, h2hMap)` – Gruppen nach Punkten, innerhalb jeder Gruppe **Mini-Tabelle** (Summe der Direktpunkte über alle punktgleichen Teams) → Tordiff (alle) → Tore (alle) → Team-ID (deterministischer Rest statt Los; Kriterien 5-7 nur bei exaktem Gleichstand 1-4 erreichbar, praktisch ausgeschlossen). Paarweiser `compareTiebreak` und das «Anzahl Siege»-Kriterium (inkl. der nun toten `wins`/`startWins`-Buchhaltung im Sim) entfernt. `computeStandings` und `simulateSeasonProjections` nutzen beide `rankStandings`. Roter Test (zyklischer Dreiervergleich, reihenfolge-unabhängig) → grün. `PROJECTION_VERSION` 2→3 (Seeding-Logik verändert → neue Projektionsversion, snapshot-safety).
+- **BUG-07/10/08/09/14 (Kleinigkeiten + toter Code, behoben):** siehe jeweilige Tabellenzeilen. Je roter Test → Fix → grün (ausser BUG-09: per Build/Chunks + Browser-Smoke-Test verifiziert), ein Commit pro Bug.
+- **BUG-01 Plan A – Status (2026-12-04):** SIHF-Boxscore-Resync aktuell NICHT möglich: `sync-sihf.cjs --dry-run` liefert für alle Spiele **HTTP 403** (genau die Ursache der 107 leeren Boxscores). Kein `--write` ausgeführt (nichts zu schreiben, kein Backup nötig). Erneut versuchen, sobald `data.sihf.ch` wieder antwortet (geplanter Sync zieht es dann automatisch nach, oder manuell `node server/scripts/sync-sihf.cjs --write` mit vorherigem Export/Backup). Plan B (Code-Fallback) ist bereits live und deckt SOG + Torhüter-SV%/GAA ab; offen bleiben nur TOI und die Goalie-S/N-Bilanz.
+
+## Zusammenfassung (Abschluss Phase C)
+- **Gefunden:** 14 Bugs (P0: 0 · P1: 2 · P2: 5 · P3: 7).
+- **Gefixt:** 14/14 im Code. P1: BUG-11, BUG-01 (Plan B; Plan A extern blockiert, s.o.). P2: BUG-02, BUG-03, BUG-04, BUG-05, BUG-12. P3: BUG-06, BUG-07, BUG-08, BUG-09, BUG-10, BUG-13, BUG-14.
+- **Verifikation:** Build grün, volle Test-Suite grün (411 Tests, davon neu: dateFormat, elo, predictions, httpErrors + erweiterte stats/predictionMetrics/playoffSim/pregamePrediction). Anzeige-Fixes (BUG-03/04/05/06) und Lazy-Routing (BUG-09) zusätzlich im Browser geprüft; Standings-Browsercheck bestätigt den neuen Tiebreaker (BUG-12).
+- **Modell-/Snapshot-Hinweise:** Keine eingefrorenen Prediction-Snapshots verändert. Keine neue *Prediction*-Modellversion nötig (keine Spiel-Wahrscheinlichkeiten geändert). `PROJECTION_VERSION` 2→3 wegen geänderter Seeding-Logik (BUG-11 + BUG-12).
+- **Offen / warum:**
+  - **BUG-01 Plan A** (TOI + Goalie-S/N kanonisch): wartet auf SIHF-Erreichbarkeit (aktuell 403). Bis dahin greift die UI-Markierung «unvollständig».
+  - **BUG-02 `--force`-Updates** (react-router-dom@7, vite@8): bewusst NICHT gemacht (Breaking Changes); separat zu planen.
+  - Uncommittete Dateien des Nutzers (`package.json`, `server/scripts/sync-sihf.cjs`) wurden **nicht** angefasst/committet (ausserhalb dieses Auftrags).
