@@ -41,8 +41,13 @@ export const BASELINE_CONFIG = {
   otShrink: 0,
   // Recalibration (Schritt 3a): walk-forward Platt/Temperature auf logit(p).
   recal: null,                  // { lambda, minN } oder null
-  // K-Schedule-Boost (Schritt 3b): per-Saison-Spiele K-Override.
-  kSchedule: null,              // siehe Schritt 3
+  // K-Boost (Schritt 3b): höherer K in den ersten `firstN` Saisonspielen/Team.
+  kBoost: null,                 // { firstN, factor } oder null
+  // Teamspezifischer Heimvorteil (Schritt 3c): walk-forward gelernter
+  // logit-Offset je Heimteam, Bayes-geshrinkt Richtung Liga (Offset 0).
+  teamHomeAdv: null,            // { k } (Prior-Stärke in Spielen) oder null
+  // Adaptive Tor-Erwartung (Schritt 3d): Liga-Torniveau = Mix hist/laufend.
+  adaptiveGoals: null,          // { k } oder null
 }
 
 // --- Walk-Forward Pre-Game-ELO (identische Technik wie predictors.js) ---
@@ -61,6 +66,91 @@ function extractPreGameRatings(eloResult, games) {
     const a = byKey.get(`${g.awayTeamId}|${g.id}`)
     if (!h || !a) continue
     out.set(g.id, { ratingHome: h.rating - h.delta, ratingAway: a.rating - a.delta })
+  }
+  return out
+}
+
+// --- Getreue ELO-Replik mit per-Saison-K-Boost (Schritt 3b) ---
+// Repliziert src/elo.js::computeElo() Formel für Formel (dieselben
+// ELO_CONFIG-Konstanten), fügt aber einen per-SAISON zurückgesetzten
+// Spielzähler + optionalen K-Boost in den ersten `firstN` Saisonspielen eines
+// Teams hinzu. OHNE kBoost identisch zu computeElo() (per Test gepinnt).
+// Gibt dieselbe Pre-Game-Rating-Map zurück wie extractPreGameRatings().
+function getKFactorTiers(gamesPlayed, baseK) {
+  for (const { maxGames, kRatio } of ELO_CONFIG.kFactorByGames) {
+    if (gamesPlayed <= maxGames) return baseK * kRatio
+  }
+  const last = ELO_CONFIG.kFactorByGames[ELO_CONFIG.kFactorByGames.length - 1]
+  return baseK * last.kRatio
+}
+function resultScore(homeWon, decision) {
+  const w = ELO_CONFIG.resultWeights
+  if (decision === 'SO') return homeWon ? w.soWin : w.soLoss
+  if (decision === 'OT') return homeWon ? w.otWin : w.otLoss
+  return homeWon ? w.regulationWin : w.regulationLoss
+}
+function goalDiffMult(goalDiff) {
+  if (goalDiff === 0) return 1.0
+  return 1.0 + ELO_CONFIG.goalDiffFactor * (Math.log(Math.abs(goalDiff) + 1) - 1)
+}
+function computeEloVariantPreGame(teams, games, eloSettings, initialRatings, kBoost) {
+  const start = eloSettings.eloStart ?? ELO_CONFIG.eloStart
+  const homeAdv = eloSettings.eloHomeAdvantage ?? ELO_CONFIG.homeAdvantage
+  const baseK = eloSettings.eloK ?? ELO_CONFIG.baseK
+  const seasonRegression = eloSettings.eloSeasonEndRegression ?? ELO_CONFIG.seasonEndRegression
+  const ratings = {}
+  const cumGames = {}      // kumulativ (für K-Tiers, identisch computeElo)
+  const seasonGames = {}   // pro Saison zurückgesetzt (nur für kBoost)
+  teams.forEach((t) => { ratings[t.id] = initialRatings?.[t.id] ?? start; cumGames[t.id] = 0; seasonGames[t.id] = 0 })
+  const sorted = [...games].sort((a, b) => ((a.date || '') < (b.date || '') ? -1 : (a.date || '') > (b.date || '') ? 1 : 0))
+  const preGame = new Map()
+  let currentSeason = null
+  for (const g of sorted) {
+    if (ratings[g.homeTeamId] == null || ratings[g.awayTeamId] == null) continue
+    if (g.homeGoals == null || g.awayGoals == null || !g.decision) continue
+    if (g.season != null) {
+      if (currentSeason !== null && g.season !== currentSeason) {
+        teams.forEach((t) => { ratings[t.id] = start + (ratings[t.id] - start) * (1 - seasonRegression); seasonGames[t.id] = 0 })
+      }
+      currentSeason = g.season
+    }
+    const rh = ratings[g.homeTeamId], ra = ratings[g.awayTeamId]
+    preGame.set(g.id, { ratingHome: rh, ratingAway: ra })
+    const homeWon = g.homeGoals > g.awayGoals
+    const goalDiff = Math.abs(g.homeGoals - g.awayGoals)
+    const scoreH = resultScore(homeWon, g.decision)
+    const expH = 1 / (1 + Math.pow(10, (ra - (rh + homeAdv)) / 400))
+    const gm = goalDiffMult(goalDiff)
+    const boost = (teamId) => {
+      if (!kBoost) return 1
+      const sg = seasonGames[teamId]
+      if (sg >= kBoost.firstN) return 1
+      return 1 + (kBoost.factor - 1) * (1 - sg / kBoost.firstN)
+    }
+    const kH = getKFactorTiers(cumGames[g.homeTeamId], baseK) * boost(g.homeTeamId)
+    const kA = getKFactorTiers(cumGames[g.awayTeamId], baseK) * boost(g.awayTeamId)
+    ratings[g.homeTeamId] = rh + kH * gm * (scoreH - expH)
+    ratings[g.awayTeamId] = ra + kA * gm * ((1 - scoreH) - (1 - expH))
+    cumGames[g.homeTeamId]++; cumGames[g.awayTeamId]++
+    seasonGames[g.homeTeamId]++; seasonGames[g.awayTeamId]++
+  }
+  return preGame
+}
+
+// --- Laufendes Liga-Torniveau pro Saison (Schritt 3d, adaptive Tore) ---
+// Für jedes Spiel: gewichteter Mix aus historischem Niveau (5.58) und dem
+// bis dahin in DERSELBEN Saison erzielten Schnitt, w = n/(n+k). Leak-frei
+// (nur Spiele davor). Gibt Map(gameId -> blendedTotalGoalsPerGame).
+function runningGoalTotals(gamesBySeason, histTotal, k) {
+  const out = new Map()
+  for (const seasonGames of gamesBySeason) {
+    let sum = 0, n = 0
+    for (const g of seasonGames) {
+      const w = n / (n + k)
+      out.set(g.id, (1 - w) * histTotal + w * (n > 0 ? sum / n : histTotal))
+      sum += g.homeGoals + g.awayGoals
+      n++
+    }
   }
   return out
 }
@@ -111,9 +201,9 @@ function poissonPmfTable(lambda, n) {
 // unentschieden) - mit konfigurierbarer Tor-Kalibrierung (adaptive Tore) und
 // OT-Shrink. Gibt { pHome, pTie } zurück (pTie = Anteil Spiele, die in die
 // Verlängerung gehen; vor OT-Shrink).
-function closedForm(pHomeRaw, cfg) {
+function closedForm(pHomeRaw, cfg, totalOverride) {
   const supremacy = cfg.supremacySlope * (pHomeRaw - 0.5)
-  const total = cfg.leagueHomeGPG + cfg.leagueAwayGPG
+  const total = totalOverride ?? (cfg.leagueHomeGPG + cfg.leagueAwayGPG)
   const expHome = Math.max(0.2, total / 2 + supremacy / 2)
   const expAway = Math.max(0.2, total / 2 - supremacy / 2)
   const pmfH = poissonPmfTable(expHome, GOAL_TRUNCATION)
@@ -153,8 +243,11 @@ export function runVariant(dataset, config) {
     eloK: settings?.eloK ?? ELO_CONFIG.baseK,
   }
   const teamObjs = teams || [...new Set(games.flatMap((g) => [g.homeTeamId, g.awayTeamId]))].map((id) => ({ id }))
-  const eloResult = computeElo(teamObjs, games, eloSettings, initialRatings)
-  const preGame = extractPreGameRatings(eloResult, games)
+  // K-Boost (3b) nutzt die getreue ELO-Replik; sonst die produktive computeElo
+  // (exakt). preGame = Map(gameId -> {ratingHome, ratingAway}).
+  const preGame = cfg.kBoost
+    ? computeEloVariantPreGame(teamObjs, games, eloSettings, initialRatings, cfg.kBoost)
+    : extractPreGameRatings(computeElo(teamObjs, games, eloSettings, initialRatings), games)
 
   // SOG pro Saison (walk-forward) akkumulieren.
   const sogAdj = new Map()
@@ -163,9 +256,14 @@ export function runVariant(dataset, config) {
     for (const [k, v] of snap) sogAdj.set(k, v)
   }
 
-  // Optionale walk-forward Recalibration: sammelt (logit(p), y) der bereits
-  // bewerteten Spiele und fittet Platt, bevor das nächste Spiel skaliert wird.
+  // Adaptive Tore (3d): laufendes Liga-Torniveau pro Spiel.
+  const goalTotals = cfg.adaptiveGoals
+    ? runningGoalTotals(gamesBySeason, cfg.leagueHomeGPG + cfg.leagueAwayGPG, cfg.adaptiveGoals.k)
+    : null
+
   const recalState = cfg.recal ? { xs: [], ys: [] } : null
+  // Teamspezifischer Heimvorteil (3c): je Heimteam Historie {pBase, y}.
+  const homeHist = cfg.teamHomeAdv ? new Map() : null
 
   const out = new Map()
   for (const g of games) {
@@ -173,23 +271,62 @@ export function runVariant(dataset, config) {
     if (!r) { out.set(g.id, { pHome: null }); continue }
     const adj = sogAdj.get(g.id) || { home: 0, away: 0 }
     const rawLogistic = homeWinProbability(r.ratingHome + adj.home, r.ratingAway + adj.away, cfg.homeAdvantage)
-    const cf = closedForm(rawLogistic, cfg)
-    let pHome = applyRestAdjustment(cf.pHome, g, games, cfg.b2bPenalty)
+    const cf = closedForm(rawLogistic, cfg, goalTotals ? goalTotals.get(g.id) : undefined)
+    let pBase = applyRestAdjustment(cf.pHome, g, games, cfg.b2bPenalty)
 
-    if (recalState) {
-      pHome = applyRecalibration(pHome, recalState, cfg.recal)
-    }
+    // Teamspezifischer Heimvorteil: gelernter logit-Offset, auf pBase.
+    if (homeHist) pBase = applyTeamHomeAdv(pBase, homeHist.get(g.homeTeamId), cfg.teamHomeAdv.k)
+
+    let pHome = pBase
+    if (recalState) pHome = applyRecalibration(pHome, recalState, cfg.recal)
 
     out.set(g.id, { pHome, pExtra: cf.pTie, restAdjustment: computeRestAdjustment(g, games, cfg.b2bPenalty) })
 
-    // NACH der Prognose: Spiel ins Recal-Trainingsset aufnehmen (leak-frei).
+    // NACH der Prognose: leak-frei die Trainingsmengen fortschreiben.
+    const y = g.homeGoals > g.awayGoals ? 1 : 0
     if (recalState) {
-      const clipped = Math.min(1 - 1e-6, Math.max(1e-6, applyRestAdjustment(cf.pHome, g, games, cfg.b2bPenalty)))
+      const clipped = Math.min(1 - 1e-6, Math.max(1e-6, pBase))
       recalState.xs.push(Math.log(clipped / (1 - clipped)))
-      recalState.ys.push(g.homeGoals > g.awayGoals ? 1 : 0)
+      recalState.ys.push(y)
+    }
+    if (homeHist) {
+      // pBaseVorHomeAdv rekonstruieren wäre teuer; wir speichern den Wert OHNE
+      // Offset, indem wir cf.pHome+b2b (= pBase vor applyTeamHomeAdv) ablegen.
+      const base0 = applyRestAdjustment(cf.pHome, g, games, cfg.b2bPenalty)
+      if (!homeHist.has(g.homeTeamId)) homeHist.set(g.homeTeamId, { ps: [], ys: [] })
+      const h = homeHist.get(g.homeTeamId)
+      h.ps.push(Math.min(1 - 1e-6, Math.max(1e-6, base0)))
+      h.ys.push(y)
     }
   }
   return out
+}
+
+// Teamspezifischer Heimvorteil: löst per 1D-Newton den logit-Offset δ, der die
+// bisherigen Heimspiele des Teams kalibriert (Σ sigmoid(logit(pBase)+δ) ≈ Σy),
+// shrinkt δ Richtung 0 (Liga-Mittel) mit Prior-Stärke k, wendet ihn an.
+function applyTeamHomeAdv(pBase, hist, k) {
+  if (!hist || hist.ps.length === 0) return pBase
+  const n = hist.ps.length
+  const logits = hist.ps.map((p) => Math.log(p / (1 - p)))
+  const target = hist.ys.reduce((s, y) => s + y, 0)
+  let delta = 0
+  for (let it = 0; it < 30; it++) {
+    let f = 0, df = 0
+    for (const lp of logits) {
+      const mu = 1 / (1 + Math.exp(-(lp + delta)))
+      f += mu; df += mu * (1 - mu)
+    }
+    f -= target
+    if (Math.abs(df) < 1e-9) break
+    const step = f / df
+    delta -= step
+    if (Math.abs(step) < 1e-8) break
+  }
+  if (!Number.isFinite(delta)) return pBase
+  const deltaEff = (n / (n + k)) * delta
+  const lp = Math.log(pBase / (1 - pBase))
+  return 1 / (1 + Math.exp(-(lp + deltaEff)))
 }
 
 // --- Walk-forward Platt-Recalibration (Schritt 3a) ---

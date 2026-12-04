@@ -21,9 +21,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import { loadHistoricalGames } from './loadHistorical.js'
-import { loadCurrentSeasonGames, resolveCurrentSeasonPrior, CURRENT_SEASON } from './loadCurrentSeason.js'
-import { groupBySeasonOrdered } from './predictors.js'
+import { buildHistoricalDataset, buildCurrentDataset } from './datasets.js'
 import { runVariant } from './variantEngine.js'
 import { VARIANTS } from './variantConfigs.js'
 import { toMetricRow, bootstrapBrierDelta } from './stats.js'
@@ -69,37 +67,6 @@ function evaluate(predMap, games) {
     overall: metricsFor(rows),
     reg: metricsFor(reg),
     otSo: metricsFor(extra),
-  }
-}
-
-// --- Datensätze vorbereiten ---
-function buildHistoricalDataset() {
-  const { games } = loadHistoricalGames()
-  return {
-    label: 'historical-core',
-    games, // ELO-Kette läuft über ALLE Saisons (inkl. Corona, für intakte Kette)
-    gamesBySeason: groupBySeasonOrdered(games),
-    teams: undefined,        // Motor leitet Team-IDs aus den Spielen ab
-    initialRatings: undefined, // flacher Start erste Saison, Carryover per seasonEndRegression
-    settings: {},            // ELO_CONFIG-Defaults (eloStart 1500, homeAdv 65, K 16)
-    // Metriken NUR auf Nicht-Corona-Spielen (Core) auswerten:
-    metricFilter: (g) => !g.corona,
-  }
-}
-
-function buildCurrentDataset() {
-  const { games, teams, players, settings } = loadCurrentSeasonGames()
-  const { initialRatings, priorSource } = resolveCurrentSeasonPrior(teams, players, settings)
-  return {
-    label: CURRENT_SEASON,
-    games,
-    gamesBySeason: [games],
-    teams,
-    players,
-    initialRatings,
-    priorSource,
-    settings,
-    metricFilter: () => true,
   }
 }
 

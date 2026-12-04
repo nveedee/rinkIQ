@@ -25,12 +25,12 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
    - auf historischen SIHF-Saisons (wie modelD)
    - auf 2026/27, streng chronologisch. Die Varianten werden selbst walk-forward neu berechnet und nicht aus den Snapshots gelesen. Die Baseline wird gleich berechnet, damit der Vergleich fair ist.
    - Kennzahlen: Brier, LogLoss, ECE (10 Bins), Accuracy, Bias, getrennt nach REG/OT-SO, Ausgabe als JSON wie backtest-preseason-h2h-result.json
-- [ ] **3. Varianten**, einzeln und kombiniert, jede per Config-Flag ein- und ausschaltbar:
-   - [ ] a) **Recalibration:** rollierender Platt-/Temperature-Fit auf logit(p_home), nur auf vergangenen Spielen gefittet, mit Mindest-n (z.B. 60) und Shrinkage der Steigung Richtung 1 (b_eff = 1 + λ·(b−1)). λ und Mindest-n per Walk-Forward wählen. λ=0 (keine Recalibration) ist ein gültiges Ergebnis.
-   - [ ] b) **ELO-Konvergenz:** höherer K-Faktor in den ersten N Saisonspielen pro Team (N=15–20, danach linear auf den Basis-K), optional Margin-of-Victory-Multiplikator. Prüfen, ob es einen Deckel oder eine Regression gibt, die Topteams bremst.
-   - [ ] c) **Teamspezifischer Heimvorteil:** Liga-Heimvorteil + Team-Offset, mit starker Bayes-Shrinkage Richtung Liga-Mittel (Prior aus historischen Saisons).
-   - [ ] d) **Adaptive Tor-Erwartung:** Nur als Variante hinter einem Flag testen. Die statische Kalibrierung ist eine bewusste Designentscheidung und bleibt Default, ausser die Variante ist auf beiden Datensätzen klar besser (CI ohne 0). Liga-Torniveau = Mix aus historisch (5.58) und laufender Saison, w = n_games/(n_games + k), k per Walk-Forward.
-   - [ ] e) **OT-Wahrscheinlichkeit:** P(OT) explizit aus der Simulation ausgeben und auswerten (Brier auf das OT-Ereignis). Siegwahrscheinlichkeiten in OT/SO Richtung 50% ziehen, falls das walk-forward besser abschneidet.
+- [x] **3. Varianten**, einzeln und kombiniert, jede per Config-Flag ein- und ausschaltbar:
+   - [x] a) **Recalibration:** rollierender Platt-/Temperature-Fit auf logit(p_home), nur auf vergangenen Spielen gefittet, mit Mindest-n (z.B. 60) und Shrinkage der Steigung Richtung 1 (b_eff = 1 + λ·(b−1)). λ und Mindest-n per Walk-Forward wählen. λ=0 (keine Recalibration) ist ein gültiges Ergebnis.
+   - [x] b) **ELO-Konvergenz:** höherer K-Faktor in den ersten N Saisonspielen pro Team (N=15–20, danach linear auf den Basis-K), optional Margin-of-Victory-Multiplikator. Prüfen, ob es einen Deckel oder eine Regression gibt, die Topteams bremst.
+   - [x] c) **Teamspezifischer Heimvorteil:** Liga-Heimvorteil + Team-Offset, mit starker Bayes-Shrinkage Richtung Liga-Mittel (Prior aus historischen Saisons).
+   - [x] d) **Adaptive Tor-Erwartung:** Nur als Variante hinter einem Flag testen. Die statische Kalibrierung ist eine bewusste Designentscheidung und bleibt Default, ausser die Variante ist auf beiden Datensätzen klar besser (CI ohne 0). Liga-Torniveau = Mix aus historisch (5.58) und laufender Saison, w = n_games/(n_games + k), k per Walk-Forward.
+   - [x] e) **OT-Wahrscheinlichkeit:** P(OT) explizit aus der Simulation ausgeben und auswerten (Brier auf das OT-Ereignis). Siegwahrscheinlichkeiten in OT/SO Richtung 50% ziehen, falls das walk-forward besser abschneidet.
 - [ ] **4. Ergebnis-Tabelle:** Baseline gegen jede Variante gegen die beste Kombination, historisch und 2026/27 getrennt, Bootstrap-CI (1000 Resamples, gepaart) für die Brier-Differenz. Eine Verbesserung gilt nur, wenn sie auf beiden Datensätzen besser ist.
 - [ ] **5. Neue Modellversion** mit der besten Kombination (z.B. `...+recal+kboost-v2`). Bestehende Snapshots NICHT überschreiben. Wenn keine Variante besteht: keine neue Version, nur dokumentieren.
 - [ ] **6. Shadow-Mode:** Die neue Version für alle kommenden Spiele parallel zur Produktivversion speichern. Im Model-Performance-Dashboard eine Sektion «Shadow-Vergleich» ergänzen: gleiche Spiele, beide Versionen, Brier-Differenz mit CI.
@@ -74,4 +74,18 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
   - `variantEngine.test.js` – Determinismus, [0,1], Leak-Test (auch mit Recalibration), read-only db.json. Lauf: `node --test server/scripts/backtesting/variantEngine.test.js` (5/5 grün; wird auch vom bloßen `npm test` erfasst). package.json bewusst nicht angefasst (hat eine fremde, uncommittete Änderung).
 - **Validierung:** Baseline reproduziert `production_reference` auf historical-core exakt (Brier 0.2317, LogLoss 0.6555, Acc 61.37%, n=2620) → kein Duplikations-Drift. ECE weicht bewusst ab (10-Bin vs. Fein-Buckets).
 - **Baseline-Zahlen:** historical-core Brier 0.2317 / 2026/27 Brier 0.2199 (walk-forward neu, nicht aus Snapshots; deckt sich mit Health-Report 0.2207). REG-Brier 0.2236/0.2131, OT-SO-Brier 0.2627/0.2483 (Extra-Time ≈ Münzwurf).
+
+### Schritt 3 – Varianten + Walk-Forward-Tuning (2026-12-04)
+- Alle 5 Varianten als Config-Flags in `variantEngine.js` implementiert: (a) recal (Platt+Shrinkage), (b) kBoost (per-Saison-K via getreuer ELO-Replik, per Test == computeElo bei firstN=0), (c) teamHomeAdv (walk-forward logit-Offset je Heimteam, Bayes-Shrinkage), (d) adaptiveGoals (hist/laufend-Mix), (e) otShrink (OT/SO Richtung 0.5). Unit-Tests ergänzt (recal/adaptive/kBoost/ELO-Replik/Leak) → 8/8 grün.
+- **Tuning (`tuneVariants.js`, Grid, Brier-Δ vs Baseline auf beiden Datensätzen):**
+
+  | Familie | bester Grid-Punkt | histΔ | 2026/27-Δ | besser auf beiden? |
+  |---|---|---|---|---|
+  | recal | λ=0.5, minN=60 | +0.0004 | +0.0004 | nein |
+  | otShrink | s=0.2 | +0.0001 | +0.0005 | nein |
+  | adaptiveGoals | k=20 | −0.00003 | +0.0004 | nein |
+  | kBoost | N=15, f=1.5 | **−0.0002** | +0.0005 | nein |
+  | teamHomeAdv | k=80 | +0.0011 | +0.0058 | nein |
+
+- **Ergebnis: KEINE Variante senkt den Brier auf beiden Datensätzen.** recal/otShrink/teamHomeAdv verschlechtern beide; adaptiveGoals ≈ 0 (statische Kalibrierung bestätigt); kBoost minimal besser historisch, aber schlechter 2026/27. Deckt sich mit Health-Report (Modell gesund, Abweichungen Rauschen) und dem Design-Entscheid [[goal-calibration-static-by-design]]. Beste Kombination = Baseline (keine Änderung). Best-Versuch-Configs bleiben in `variantConfigs.js` nur für die formale Bootstrap-Bewertung (Schritt 4).
  
