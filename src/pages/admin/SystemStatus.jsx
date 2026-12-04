@@ -14,6 +14,21 @@ function fmt(iso) {
   return fmtDateTime(iso, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+function fmtSize(bytes) {
+  if (bytes == null) return '–'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function fmtAge(sec) {
+  if (sec == null) return '–'
+  if (sec < 60) return `vor ${sec}s`
+  if (sec < 3600) return `vor ${Math.round(sec / 60)} Min.`
+  if (sec < 86400) return `vor ${(sec / 3600).toFixed(1)} h`
+  return `vor ${(sec / 86400).toFixed(1)} Tagen`
+}
+
 export default function SystemStatus() {
   const { refresh } = useData()
   const [sys, setSys] = useState(null)
@@ -82,6 +97,19 @@ export default function SystemStatus() {
             <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Offene Spiele</span><span>{sys.projectionSnapshot.scheduledCount}</span></div>
           </>
         ) : <div className="muted">Noch kein Snapshot berechnet (läuft nach dem nächsten Sync automatisch).</div>}
+      </div>
+
+      <div className="card card-pad" style={{ marginBottom: 16 }}>
+        <h2 style={{ marginTop: 0 }}>Backups (db.json)</h2>
+        {sys?.backups?.latest ? (
+          <>
+            <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Letztes Backup</span><span>{fmt(sys.backups.latest.createdAt)} ({fmtAge(sys.backups.latest.ageSec)})</span></div>
+            <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Grösse (gzip)</span><span>{fmtSize(sys.backups.latest.size)}</span></div>
+            <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Anzahl aufbewahrt</span><span>{sys.backups.count} (14 täglich + 8 wöchentlich)</span></div>
+            {sys.backups.latest.reason && <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>Auslöser: {sys.backups.latest.reason} · {sys.backups.latest.file}</div>}
+            {sys.backups.latest.ageSec > 36 * 3600 && <div className="bad" style={{ marginTop: 6 }}>Achtung: Letztes Backup älter als 36 h.</div>}
+          </>
+        ) : <div className="muted">Noch kein Backup vorhanden (läuft automatisch kurz nach dem Serverstart und danach täglich).</div>}
       </div>
 
       <div className="card card-pad">
