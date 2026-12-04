@@ -8,6 +8,7 @@ import { runNlGameDetailSync } from './nlGameDetailSync.js'
 import { pollLiveGames, ensureFreshLiveState, getAllLiveStates, LIVE_POLL_INTERVAL_MS } from './liveSync.js'
 import { runExclusive, writeJsonAtomic } from './dbLock.js'
 import backup from './backup.cjs'
+import offsiteBackup from './offsiteBackup.cjs'
 import {
   attachAuth, requireAuth, requireAdminWrite,
   verifyCredentials, createSession, destroySession, setSessionCookies, clearSessionCookies,
@@ -570,7 +571,7 @@ app.get('/api/admin/system', requireAuth, (_req, res) => {
         },
       },
       projectionSnapshot: snap ? { computedAt: snap.computedAt, runs: snap.runs, scheduledCount: snap.scheduledCount } : null,
-      backups: (() => { try { return backup.latestBackupInfo() } catch { return { count: 0, latest: null } } })(),
+      backups: (() => { try { return { ...backup.latestBackupInfo(), offsite: offsiteBackup.isConfigured() } } catch { return { count: 0, latest: null, offsite: false } } })(),
       runtime: {
         nodeEnv: process.env.NODE_ENV || 'development',
         uptimeSec: Math.round(process.uptime()),
@@ -733,10 +734,20 @@ app.listen(PORT, () => {
   // nichts anfassen; der Import erzeugt ohnehin selbst ein Pre-Import-Backup).
   if (!bootSkipSync && process.env.BACKUP_AUTO !== '0') {
     const backupIntervalMs = (Number(process.env.BACKUP_INTERVAL_HOURS) || 24) * 60 * 60 * 1000
-    console.log(`  Auto-Backup aktiv (beim Start + alle ${backupIntervalMs / 3600000} h, Ablage: ${backup.BACKUP_DIR})`)
+    const offsiteOn = offsiteBackup.isConfigured()
+    console.log(`  Auto-Backup aktiv (beim Start + alle ${backupIntervalMs / 3600000} h, Ablage: ${backup.BACKUP_DIR})${offsiteOn ? ' + Off-Site (GitHub)' : ''}`)
     const runBackup = () => {
       runExclusive(() => backup.createBackup({ reason: 'daily' }))
-        .then((r) => { if (r) console.log(`[BACKUP] ${r.file} (${r.size} B)${r.rotated.deleted.length ? `, ${r.rotated.deleted.length} rotiert` : ''}`) })
+        .then(async (r) => {
+          if (!r) return
+          console.log(`[BACKUP] ${r.file} (${r.size} B)${r.rotated.deleted.length ? `, ${r.rotated.deleted.length} rotiert` : ''}`)
+          if (offsiteBackup.isConfigured()) {
+            try {
+              const o = await offsiteBackup.pushFile({ localPath: r.path, remoteName: r.file })
+              if (o.ok) console.log(`[BACKUP] Off-Site: ${o.repoPath}${o.pruned.length ? `, ${o.pruned.length} entfernt` : ''}`)
+            } catch (e) { console.error('[BACKUP] Off-Site fehlgeschlagen:', e.message) }
+          }
+        })
         .catch((e) => console.error('[BACKUP] Fehler:', e.message))
     }
     setTimeout(runBackup, 10000)

@@ -106,6 +106,7 @@ export default function SystemStatus() {
             <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Letztes Backup</span><span>{fmt(sys.backups.latest.createdAt)} ({fmtAge(sys.backups.latest.ageSec)})</span></div>
             <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Grösse (gzip)</span><span>{fmtSize(sys.backups.latest.size)}</span></div>
             <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Anzahl aufbewahrt</span><span>{sys.backups.count} (14 täglich + 8 wöchentlich)</span></div>
+            <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Off-Site (GitHub)</span><span>{sys.backups.offsite ? 'aktiv' : 'aus'}</span></div>
             {sys.backups.latest.reason && <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>Auslöser: {sys.backups.latest.reason} · {sys.backups.latest.file}</div>}
             {sys.backups.latest.ageSec > 36 * 3600 && <div className="bad" style={{ marginTop: 6 }}>Achtung: Letztes Backup älter als 36 h.</div>}
           </>
