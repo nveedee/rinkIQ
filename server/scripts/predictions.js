@@ -189,6 +189,25 @@ function makeSnapshot({ g, fixture, eloRatings, powerByTeam, games, eloStart, se
 // Games-Update-Schritt VOR diesem Aufruf ausführen, damit frisch final
 // gewordene Spiele bereits korrekt ausgeschlossen sind (leak-frei: die
 // Auswertung in src/predictionMetrics.js betrachtet ohnehin nur final-Spiele).
+// Anpfiff-Zeitpunkt eines Spiels als absoluter Instant. `g.date` ('YYYY-MM-DD')
+// und `g.time` ('HH:MM') sind Europe/Zurich-Wandzeit; der UTC-Offset wechselt
+// saisonübergreifend (CET/CEST), daher DST-korrekt via Intl statt festem
+// Offset. Gibt null, wenn kein Datum vorliegt.
+export function gameKickoffInstant(g) {
+  if (!g || !g.date) return null
+  const [y, mo, d] = g.date.split('-').map(Number)
+  const [h, mi] = (g.time || '00:00').split(':').map(Number)
+  if (![y, mo, d, h, mi].every(Number.isFinite)) return null
+  const guessUtc = Date.UTC(y, mo - 1, d, h, mi)
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Zurich', hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(new Date(guessUtc)).reduce((a, p) => { a[p.type] = p.value; return a }, {})
+  const zurichAsUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second)
+  return new Date(guessUtc - (zurichAsUtc - guessUtc))
+}
+
 export function ensurePredictionSnapshots(db, { now = new Date(), log } = {}) {
   if (!Array.isArray(db.predictions)) db.predictions = []
   const byGameId = new Map(db.predictions.map((p) => [p.gameId, p]))
@@ -220,10 +239,21 @@ export function ensurePredictionSnapshots(db, { now = new Date(), log } = {}) {
   const powerByTeam = Object.fromEntries(power.map((p) => [p.team.id, p]))
   const fixtureByPair = new Map(fixtures.map((f) => [`${f.home}:${f.away}`, f]))
 
-  let created = 0, updated = 0
+  let created = 0, updated = 0, skippedAfterKickoff = 0
   for (const g of scheduled) {
     const fixture = fixtureByPair.get(`${g.homeTeamId}:${g.awayTeamId}`)
     if (!fixture) continue // sollte nicht vorkommen (jedes 'scheduled'-Spiel hat ein Fixture), defensiv übersprungen
+
+    // Snapshot-Safety-Regel 4: Snapshots dürfen nur VOR dem Anpfiff geschrieben
+    // werden. Ein Spiel kann (z.B. bei verzögertem Status-Sync) noch
+    // 'scheduled' sein, obwohl der Anpfiff bereits vorbei ist - dann würde ein
+    // Auffrischen den eingefrorenen Pre-Game-Snapshot mit Post-Anpfiff-Stand
+    // überschreiben. Expliziter Zeitvergleich statt nur auf `status` zu vertrauen.
+    const kickoff = gameKickoffInstant(g)
+    if (kickoff && now.getTime() >= kickoff.getTime()) {
+      skippedAfterKickoff++
+      continue
+    }
 
     // Vorhandenen Seed wiederverwenden - solange sich das ELO nicht geändert
     // hat, bleiben die MC-Zahlen beim Auffrischen damit exakt stabil.
@@ -243,8 +273,11 @@ export function ensurePredictionSnapshots(db, { now = new Date(), log } = {}) {
     }
   }
 
-  if (log && (created > 0 || updated > 0)) log(`  → Prediction-Snapshots: ${created} neu, ${updated} aktualisiert`)
-  return { created, updated, total: db.predictions.length }
+  if (log && (created > 0 || updated > 0 || skippedAfterKickoff > 0)) {
+    const extra = skippedAfterKickoff > 0 ? `, ${skippedAfterKickoff} nach Anpfiff übersprungen` : ''
+    log(`  → Prediction-Snapshots: ${created} neu, ${updated} aktualisiert${extra}`)
+  }
+  return { created, updated, skippedAfterKickoff, total: db.predictions.length }
 }
 
 // ---------------------------------------------------------------------------
