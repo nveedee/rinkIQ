@@ -9,6 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react'
+import { fmtDate, fmtTime } from '../dateFormat.js'
 import { useParams, Link } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { TeamBadge } from '../components/ui.jsx'
@@ -51,8 +52,7 @@ function fmtPct(v) { return v == null ? '–' : (v * 100).toFixed(1) + '%' }
 function fmtPct0(v) { return v == null ? '–' : Math.round(v * 100) + '%' }
 function fmtDateTime(iso) {
   if (!iso) return '–'
-  const d = new Date(iso)
-  return d.toLocaleDateString('de-CH') + ', ' + d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+  return fmtDate(iso) + ', ' + fmtTime(iso, { hour: '2-digit', minute: '2-digit' })
 }
 
 const BADGE_STYLE = {
@@ -584,7 +584,7 @@ export default function MatchupDetail() {
       {!showLiveDemo && !showReplay && !(realLiveMatch && !realLiveEnded) && (
         <div className="card card-pad mb" style={{ textAlign: 'center' }}>
           <div className="muted" style={{ fontSize: 13, marginBottom: 14 }}>
-            {new Date(game.date).toLocaleDateString('de-CH', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+            {fmtDate(game.date, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
             {game.time ? ` · ${game.time} Uhr` : ''}
             {' · '}
             <span className="chip">{played ? 'Beendet' : 'Geplant'}</span>
@@ -851,7 +851,7 @@ export default function MatchupDetail() {
                         return (
                           <tr key={i}>
                             <td className="left" style={{ fontSize: 13 }}>
-                              {new Date(g.date).toLocaleDateString('de-CH')}
+                              {fmtDate(g.date)}
                               {!g.isCurrentSeason && <span className="muted" style={{ marginLeft: 6, fontSize: 11 }}>({g.season})</span>}
                             </td>
                             <td className="left" style={{ fontWeight: homeWon ? 700 : 400 }}>{h.short}</td>

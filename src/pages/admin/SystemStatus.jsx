@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import { fmtDateTime } from '../../dateFormat.js'
 import { api } from '../../api.js'
 import { useData } from '../../DataContext.jsx'
 import { toast } from '../../components/ui.jsx'
@@ -10,7 +11,7 @@ import { toast } from '../../components/ui.jsx'
 // ---------------------------------------------------------------------------
 function fmt(iso) {
   if (!iso) return '–'
-  try { return new Date(iso).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return '–' }
+  return fmtDateTime(iso, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 export default function SystemStatus() {

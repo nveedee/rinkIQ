@@ -1,4 +1,5 @@
 import { useData } from '../DataContext.jsx'
+import { fmtDateTime as fmtDateTimeZurich } from '../dateFormat.js'
 import Disclaimer from '../components/Disclaimer.jsx'
 import PositionMatrix from '../components/PositionMatrix.jsx'
 
@@ -19,9 +20,7 @@ function pct(p) {
 
 function fmtDateTime(iso) {
   if (!iso) return null
-  try {
-    return new Date(iso).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })
-  } catch { return null }
+  return fmtDateTimeZurich(iso, { dateStyle: 'medium', timeStyle: 'short' }, null)
 }
 
 export default function PublicPlayoffOdds() {

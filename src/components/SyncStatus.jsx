@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { fmtTime as fmtTimeZurich } from '../dateFormat.js'
 import { useData } from '../DataContext.jsx'
 import { api } from '../api.js'
 import { toast } from './ui.jsx'
 
 function fmtTime(iso) {
   if (!iso) return null
-  return new Date(iso).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+  return fmtTimeZurich(iso, { hour: '2-digit', minute: '2-digit' })
 }
 
 // Kompakte SIHF-Sync-Anzeige (kein eigener Seiteninhalt): letzte Aktualisierung

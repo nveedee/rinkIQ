@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
+import { fmtDate } from '../dateFormat.js'
 import { Link, useNavigate } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { TeamBadge, Empty, SectionHeader } from '../components/ui.jsx'
@@ -21,7 +22,7 @@ const ALL_GAMES_FILTERS = [
 ]
 
 function monthLabel(dateStr) {
-  return new Date(dateStr).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' })
+  return fmtDate(dateStr, { month: 'long', year: 'numeric' })
 }
 
 // Zentrale Spiele-Seite (/schedule) - vereint kommende Spiele (mit Prognose)

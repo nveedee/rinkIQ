@@ -26,6 +26,7 @@ import {
   computeBrierSkillScore, countPickEm,
   CALIBRATION_LOW_SAMPLE_THRESHOLD, TEAM_CELL_MIN_GAMES,
 } from '../predictionMetrics.js'
+import { fmtDate as fmtDateZurich } from '../dateFormat.js'
 
 // Favorit unter dieser Schwelle gilt als "Toss-up" (quasi offenes Spiel) statt
 // als klare Favoritenprognose.
@@ -47,7 +48,7 @@ const HISTORICAL_BACKTEST_REF = {
 function fmtPct(v) { return v == null ? '–' : (v * 100).toFixed(1) + '%' }
 function fmtPp(v) { return v == null ? '–' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + ' pp' }
 function fmtScore(v) { return v == null ? '–' : v.toFixed(4) }
-function fmtDate(d) { return d ? new Date(d).toLocaleDateString('de-CH') : '–' }
+function fmtDate(d) { return fmtDateZurich(d) }
 function fmtN(n) { return n == null ? '–' : n.toLocaleString('de-CH') }
 function fmt2(v) { return v == null ? '–' : v.toFixed(2) }
 function fmtSigned2(v) { return v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2) }

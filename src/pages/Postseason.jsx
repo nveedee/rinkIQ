@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react'
+import { fmtTime } from '../dateFormat.js'
 import { useData } from '../DataContext.jsx'
 import { simulateSeasonProjections } from '../playoffSim.js'
 import { aggregatePostseasonPaths, validatePostseasonAggregate } from '../postseasonPaths.js'
@@ -115,7 +116,7 @@ export default function Postseason() {
           <div className="sub">
             So könnte die Postseason der National League verlaufen
             {sim ? ` · ${sim.runs.toLocaleString()} Simulationen` : ''}
-            {updatedAt ? ` · aktualisiert ${updatedAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })}` : ''}
+            {updatedAt ? ` · aktualisiert ${fmtTime(updatedAt, { hour: '2-digit', minute: '2-digit' })}` : ''}
           </div>
           <div className="sub">
             Aktueller Saisonstand: {playedCount} Spiele gespielt · {scheduledCount} offen

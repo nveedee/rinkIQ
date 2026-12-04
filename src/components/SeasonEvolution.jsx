@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { fmtDate as fmtDateZurich } from '../dateFormat.js'
 import { getBaselineHistory, getBaselineRow } from '../baselineStore.js'
 import { SectionHeader } from './ui.jsx'
 
@@ -15,7 +16,7 @@ const DEFAULT_TOP_N = 5
 const W = 780, H = 260, PAD_L = 32, PAD_R = 10, PAD_T = 10, PAD_B = 22
 
 function fmtDate(iso) {
-  return new Date(iso).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })
+  return fmtDateZurich(iso, { day: '2-digit', month: '2-digit' })
 }
 
 // Ein Datenpunkt pro Spieltag (Tages-Baseline, src/baselineStore.js), eine

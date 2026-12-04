@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { fmtDate } from '../dateFormat.js'
 import { useSearchParams } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { TeamBadge } from '../components/ui.jsx'
@@ -268,7 +269,7 @@ export default function HeadToHead() {
                         return (
                           <tr key={i}>
                             <td className="left" style={{ fontSize: 13 }}>
-                              {new Date(g.date).toLocaleDateString('de-CH')}
+                              {fmtDate(g.date)}
                               {!g.isCurrentSeason && <span className="muted" style={{ marginLeft: 6, fontSize: 11 }}>({g.season})</span>}
                             </td>
                             <td className="left" style={{ fontWeight: homeWon ? 700 : 400, color: homeWon ? 'var(--good)' : 'inherit' }}>{hTeam.short}</td>

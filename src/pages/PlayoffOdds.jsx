@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { useState, useMemo } from 'react'
+import { fmtTime, fmtDateTime } from '../dateFormat.js'
 import { isFinalGame } from '../stats.js'
 import { useData } from '../DataContext.jsx'
 import { simulatePlayoffOdds, computeMatchForecasts } from '../playoffSim.js'
@@ -171,7 +172,7 @@ export default function PlayoffOdds() {
           <h1>Season Projections</h1>
           <div className="sub">
             {data.settings?.seasonName || 'National League'} · {results ? results.runs.toLocaleString() : '10.000'} Simulationen
-            {lastSimAt ? ` · aktualisiert ${lastSimAt.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })}` : ''}
+            {lastSimAt ? ` · aktualisiert ${fmtTime(lastSimAt, { hour: '2-digit', minute: '2-digit' })}` : ''}
           </div>
           <div className="sub">
             Aktueller Saisonstand: {playedCount} Spiele gespielt · {scheduledCount} offen
@@ -398,7 +399,7 @@ export default function PlayoffOdds() {
             <div className="row spread wrap" style={{ gap: 10 }}>
               <div className="muted" style={{ fontSize: 12 }}>
                 Seed: <span style={{ fontFamily: 'var(--mono)' }}>{lastSeed ?? results.seed}</span>
-                {' · '}Letzte Simulation: {lastSimAt ? lastSimAt.toLocaleString('de-CH') : '–'}
+                {' · '}Letzte Simulation: {lastSimAt ? fmtDateTime(lastSimAt) : '–'}
               </div>
               <button className="btn ghost sm" onClick={handleSimulate} disabled={simulating}>
                 {simulating ? 'Simuliert…' : 'Simulation aktualisieren'}

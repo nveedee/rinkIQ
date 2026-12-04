@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------------
 
 import { useMemo } from 'react'
+import { fmtDate as fmtDateZurich } from '../dateFormat.js'
 import { Link } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { SortableTable, SectionHeader, Empty } from '../components/ui.jsx'
@@ -26,7 +27,7 @@ const PAGE_SIZE = 25
 
 function fmtDate(d) {
   if (!d) return '–'
-  return new Date(d).toLocaleDateString('de-CH', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(/\.$/, '')
+  return fmtDateZurich(d, { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(/\.$/, '')
 }
 
 // Faire Dezimalquote = 1 / Wahrscheinlichkeit. Tooltip zeigt die zugrunde

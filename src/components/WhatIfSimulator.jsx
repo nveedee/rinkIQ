@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { fmtDate as fmtDateZurich } from '../dateFormat.js'
 import { TeamBadge, SectionHeader, Expander } from './ui.jsx'
 import PositionMatrix from './PositionMatrix.jsx'
 import BracketCards from './BracketCards.jsx'
@@ -15,7 +16,7 @@ const RESULT_LABELS = {
 const DEFAULT_LIMIT = 12
 
 function fmtDate(iso) {
-  return new Date(iso).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })
+  return fmtDateZurich(iso, { day: '2-digit', month: '2-digit' })
 }
 
 // Lässt einzelne offene Spiele als FIX vorgeben (Klick auf eine der 4

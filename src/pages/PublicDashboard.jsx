@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { fmtDate as fmtDateZurich, fmtDateTime } from '../dateFormat.js'
 import { Link } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { api } from '../api.js'
@@ -19,11 +20,11 @@ import Disclaimer from '../components/Disclaimer.jsx'
 
 function fmtDate(iso) {
   if (!iso) return ''
-  try { return new Date(iso).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' }) } catch { return '' }
+  return fmtDateZurich(iso, { day: '2-digit', month: '2-digit' }, '')
 }
 function fmtStand(iso) {
   if (!iso) return null
-  try { return new Date(iso).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return null }
+  return fmtDateTime(iso, { dateStyle: 'medium', timeStyle: 'short' }, null)
 }
 function pct(v, digits = 1) {
   if (v == null || Number.isNaN(v)) return '–'

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
+import { fmtDateTime as fmtDateTimeZurich } from '../dateFormat.js'
 import { useData } from '../DataContext.jsx'
 import { TeamBadge } from '../components/ui.jsx'
 import { toast } from '../components/ui.jsx'
@@ -9,7 +10,7 @@ import { fmtChf } from '../stats.js'
 
 function fmtDateTime(iso) {
   if (!iso) return null
-  return new Date(iso).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return fmtDateTimeZurich(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
 // Hinweis zu den Auswirkungen beim Speichern (technisch geprüft: gespeicherte

@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react'
+import { fmtDate as fmtDateZurich } from '../dateFormat.js'
 import { TeamBadge, SectionHeader, ProbBar, useScrollFade } from './ui.jsx'
 import { computeSwingAnalysisForMatchday, SWING_CATEGORIES, SWING_RUNS } from '../playoffSim.js'
 
 function fmtPct(v) { return (v * 100).toFixed(1) + '%' }
 function fmtPp(v) { return (v * 100).toFixed(1) + 'pp' }
 function fmtDate(iso) {
-  return new Date(iso).toLocaleDateString('de-CH', { weekday: 'short', day: '2-digit', month: '2-digit' })
+  return fmtDateZurich(iso, { weekday: 'short', day: '2-digit', month: '2-digit' })
 }
 
 // "Was steht auf dem Spiel?": für jedes Spiel eines gewählten Spieltags Max-/

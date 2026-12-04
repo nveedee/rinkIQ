@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fmtDateTime } from '../../dateFormat.js'
 import { Link } from 'react-router-dom'
 import { api } from '../../api.js'
 import { useAuth } from '../../authContext.jsx'
@@ -10,7 +11,7 @@ import { FEATURES, STATUS_LABEL } from '../../featureConfig.js'
 // ---------------------------------------------------------------------------
 function fmt(iso) {
   if (!iso) return '–'
-  try { return new Date(iso).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' }) } catch { return '–' }
+  return fmtDateTime(iso, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 const STATUS_COLOR = { stable: '#22c55e', experimental: '#f59e0b', disabled: '#ef4444' }

@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { fmtDate as fmtDateZurich } from '../dateFormat.js'
 import { useNavigate } from 'react-router-dom'
 import { TeamBadge, SectionHeader, Expander } from './ui.jsx'
 
 function fmtPct(v) { return (v * 100).toFixed(0) + '%' }
 function fmtDate(iso) {
-  return new Date(iso).toLocaleDateString('de-CH', { weekday: 'short', day: '2-digit', month: '2-digit' })
+  return fmtDateZurich(iso, { weekday: 'short', day: '2-digit', month: '2-digit' })
 }
 
 // Kompakte "Warum?"-Zeile pro Karte - ausschliesslich aus den bereits

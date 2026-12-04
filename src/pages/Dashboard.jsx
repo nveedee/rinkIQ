@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { useMemo } from 'react'
+import { fmtDate } from '../dateFormat.js'
 import { Link } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { TeamBadge, Empty, SectionHeader, ProbBar } from '../components/ui.jsx'
@@ -68,7 +69,7 @@ export default function Dashboard() {
       .slice(0, 6)
   }, [simRows, data.teams])
   const simUpdatedLabel = simUpdatedAt
-    ? new Date(simUpdatedAt).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' }).replace(/\.$/, '')
+    ? fmtDate(simUpdatedAt, { day: '2-digit', month: '2-digit' }).replace(/\.$/, '')
     : null
 
   // 2) Next Games - identische Herleitung wie PlayoffOdds.jsx (siehe
@@ -249,7 +250,7 @@ export default function Dashboard() {
               </div>
               {kloten.next && (
                 <Link to={`/matchup/${kloten.next.gameId}`} style={{ display: 'block', marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                  <div className="muted" style={{ fontSize: 11.5, marginBottom: 4 }}>Nächste Partie · {new Date(kloten.next.date).toLocaleDateString('de-CH', { weekday: 'short', day: '2-digit', month: '2-digit' })}</div>
+                  <div className="muted" style={{ fontSize: 11.5, marginBottom: 4 }}>Nächste Partie · {fmtDate(kloten.next.date, { weekday: 'short', day: '2-digit', month: '2-digit' })}</div>
                   <div className="row spread" style={{ flexWrap: 'wrap', rowGap: 4 }}>
                     <strong>{kloten.next.homeTeam.short} – {kloten.next.awayTeam.short}</strong>
                     {Number.isFinite(kloten.next.pHomeWin) && Number.isFinite(kloten.next.pAwayWin)

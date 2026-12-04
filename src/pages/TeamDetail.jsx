@@ -16,6 +16,7 @@
 // ---------------------------------------------------------------------------
 
 import { useMemo, useRef, useState } from 'react'
+import { fmtDate, fmtDateTime } from '../dateFormat.js'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useData } from '../DataContext.jsx'
 import { useAuth } from '../authContext.jsx'
@@ -46,7 +47,7 @@ const posOrder = { G: 0, D: 1, F: 2 }
 
 function fmt2(v) { return v == null ? '–' : v.toFixed(2) }
 function mean(a) { return a.length ? a.reduce((s, v) => s + v, 0) / a.length : null }
-function fmtDateShort(iso) { return iso ? new Date(iso).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' }) : '–' }
+function fmtDateShort(iso) { return fmtDate(iso, { day: '2-digit', month: '2-digit' }) }
 
 // Punkte/Tore/Gegentore/Siegquote über die letzten N (bzw. alle) Spiele eines
 // Teams - dieselbe NL-Punktelogik wie computeTeamForm/computeStandings in
@@ -452,7 +453,7 @@ export default function TeamDetail() {
           <>
             <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>
               Quelle: {simSource === 'live' ? 'letzter Simulationslauf in dieser Sitzung' : 'zuletzt gespeicherte Tages-Baseline der Simulation'}
-              {simUpdatedAt ? ` · Stand ${new Date(simUpdatedAt).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}
+              {simUpdatedAt ? ` · Stand ${fmtDateTime(simUpdatedAt, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}
               {' · '}<Link to="/playoff-odds">vollständige Ansicht</Link>
             </div>
             <div className="muted" style={{ fontSize: 11.5, marginBottom: 6 }}>Weg ins Viertelfinale</div>

@@ -13,6 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { useEffect, useState, useMemo } from 'react'
+import { fmtDateTime } from '../dateFormat.js'
 
 let cache = null
 function useBacktestResults() {
@@ -32,7 +33,7 @@ function useBacktestResults() {
 function fmtPct(v) { return v == null ? '–' : (v * 100).toFixed(1) + '%' }
 function fmtScore(v, d = 4) { return v == null ? '–' : v.toFixed(d) }
 function fmtDelta(v) { return v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(4) }
-function fmtDate(iso) { return iso ? new Date(iso).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–' }
+function fmtDate(iso) { return fmtDateTime(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }
 
 const STATUS_LABEL = {
   candidate: 'Kandidat', validated: 'Validiert', rejected: 'Verworfen',
