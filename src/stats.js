@@ -47,13 +47,11 @@ export function computeStandings(teams, games) {
 
   const h2h = buildHeadToHeadPointsMap(games)
 
-  return Object.values(rows)
-    .map((r) => ({ ...r, gd: r.gf - r.ga }))
-    .sort((a, b) => compareTiebreak(
-      { id: a.team.id, pts: a.pts, wins: a.w + a.otw, gf: a.gf, ga: a.ga },
-      { id: b.team.id, pts: b.pts, wins: b.w + b.otw, gf: b.gf, ga: b.ga },
-      h2h,
-    ))
+  const ranked = rankStandings(
+    Object.values(rows).map((r) => ({ ...r, gd: r.gf - r.ga, id: r.team.id })),
+    h2h,
+  )
+  return ranked
 }
 
 // Punkte je Team aus den direkten Duellen gegen genau einen anderen Team,
@@ -80,27 +78,63 @@ export function buildHeadToHeadPointsMap(games) {
   return map
 }
 
-// Offizieller NL-Tabellen-Tiebreaker, in dieser Reihenfolge: Punkte -> Anzahl
-// Siege (regulär + OT/SO) -> direkter Vergleich (Punkte aus den Spielen
-// zwischen genau diesen beiden Teams) -> Tordifferenz -> erzielte Tore.
-// `a`/`b`: { id, pts, wins, gf, ga }. `h2hMap` optional (siehe
-// buildHeadToHeadPointsMap) - ohne Map wird der direkte Vergleich übersprungen.
-export function compareTiebreak(a, b, h2hMap) {
-  if (b.pts !== a.pts) return b.pts - a.pts
-  if (b.wins !== a.wins) return b.wins - a.wins
-  if (h2hMap) {
-    const key = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`
-    const h2h = h2hMap.get(key)
-    if (h2h) {
-      const hA = h2h[a.id] || 0
-      const hB = h2h[b.id] || 0
-      if (hB !== hA) return hB - hA
-    }
+// Punkte eines Teams aus der MINI-TABELLE einer Gruppe punktgleicher Teams:
+// Summe der Punkte aus den Spielen gegen die ANDEREN Teams derselben Gruppe
+// (SIHF Art. 71, Kriterium 2 "direkter Vergleich"). Für eine Zweiergruppe
+// identisch zum klassischen direkten Vergleich. `groupIds`: die IDs der
+// punktgleichen Gruppe (inkl. `id` selbst, das übersprungen wird).
+function miniTablePoints(id, groupIds, h2hMap) {
+  if (!h2hMap) return 0
+  let sum = 0
+  for (const other of groupIds) {
+    if (other === id) continue
+    const key = id < other ? `${id}|${other}` : `${other}|${id}`
+    const entry = h2hMap.get(key)
+    if (entry) sum += entry[id] || 0
   }
-  const gdA = a.gf - a.ga
-  const gdB = b.gf - b.ga
-  if (gdB !== gdA) return gdB - gdA
-  return b.gf - a.gf
+  return sum
+}
+
+// Offizielle Rangierung nach SIHF-Reglement Spielbetrieb 2026, Art. 71, in
+// dieser Reihenfolge: 1) Punkte, 2) Punkte aus den Direktbegegnungen als
+// MINI-TABELLE über ALLE punktgleichen Teams (nicht paarweise!), 3) Tordifferenz
+// aus allen Spielen, 4) erzielte Tore aus allen Spielen. Die weiteren offiziellen
+// Kriterien 5-7 (Tordifferenz/Tore/Auswärtstore aus den Direktbegegnungen) und
+// das abschliessende Los sind erst erreichbar, wenn 1-4 exakt gleich sind - in
+// einer vollständigen Saison praktisch ausgeschlossen; als deterministischer
+// Rest dient die Team-ID (statt eines echten Losentscheids). Es gibt KEIN
+// "Anzahl Siege"-Kriterium - das kennt Art. 71 nicht.
+//
+// Warum eine Gruppen-Funktion statt eines paarweisen `Array.sort`-Comparators:
+// Die Mini-Tabelle hängt von der GANZEN Gruppe ab, nicht nur von zwei Teams.
+// Ein paarweiser direkter Vergleich ist bei 3+ zyklisch verbundenen Teams nicht
+// transitiv, sodass das Ergebnis von der Eingabereihenfolge abhing (BUG-12).
+// `rows`: [{ id, pts, gf, ga, ... }] (weitere Felder bleiben erhalten).
+export function rankStandings(rows, h2hMap) {
+  const byPts = [...rows].sort((a, b) => b.pts - a.pts)
+  const result = []
+  let i = 0
+  while (i < byPts.length) {
+    let j = i + 1
+    while (j < byPts.length && byPts[j].pts === byPts[i].pts) j++
+    const group = byPts.slice(i, j)
+    if (group.length > 1) {
+      const groupIds = group.map((r) => r.id)
+      group.sort((a, b) => {
+        const mb = miniTablePoints(b.id, groupIds, h2hMap)
+        const ma = miniTablePoints(a.id, groupIds, h2hMap)
+        if (mb !== ma) return mb - ma
+        const gdB = b.gf - b.ga
+        const gdA = a.gf - a.ga
+        if (gdB !== gdA) return gdB - gdA
+        if (b.gf !== a.gf) return b.gf - a.gf
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+      })
+    }
+    result.push(...group)
+    i = j
+  }
+  return result
 }
 
 // Aggregierte Spieler-Statistik. Zwei unabhängige Quellen sind im Datenmodell

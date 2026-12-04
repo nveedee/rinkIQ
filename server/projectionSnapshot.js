@@ -29,7 +29,9 @@ const PRESEASON_PATH = path.join(__dirname, '..', 'public', 'preseason-elo.json'
 // gespeicherte Snapshots zuordenbar bleiben (snapshot-safety Regel 2).
 //  - 1: ursprünglich (Tiebreaker-Tordifferenz nur aus Restspielen)
 //  - 2: kumulative Saison-Tordifferenz im Seeding (BUG-11)
-export const PROJECTION_VERSION = 2
+//  - 3: Tiebreaker nach SIHF Art. 71 (Mini-Tabelle direkter Vergleich, kein
+//       "Anzahl Siege"-Kriterium mehr) im Seeding (BUG-12)
+export const PROJECTION_VERSION = 3
 
 // Identische Formel wie src/preseasonElo.js::computePreseasonRatings (dort an
 // einen React-Hook gekoppelt - hier bewusst repliziert, um `react` nicht in

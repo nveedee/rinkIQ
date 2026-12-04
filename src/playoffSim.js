@@ -31,7 +31,7 @@
 //      aus der (jetzt realistisch kalibrierten) Poisson-Torverteilung selbst.
 // ---------------------------------------------------------------------------
 
-import { isFinalGame, computeStandings, buildHeadToHeadPointsMap, compareTiebreak } from './stats.js'
+import { isFinalGame, computeStandings, buildHeadToHeadPointsMap, rankStandings } from './stats.js'
 import { computeElo, homeWinProbability, ELO_CONFIG } from './elo.js'
 import { OT_SHARE_OF_TIES } from './liveProbability.js'
 import { computePlayerRatingEloAdjustments, PLAYER_RATING_ADJUSTMENT } from './playerRatingAdjustment.js'
@@ -255,20 +255,18 @@ export function computeFixtures(teams, games, settings, players = [], initialRat
   const overriddenGames = scheduledAll.filter((g) => overrideMap.has(g.id))
   const scheduled = scheduledAll.filter((g) => !overrideMap.has(g.id))
 
-  // Tiebreaker-Basis aus der bereits gespielten Saison: Punkte, Anzahl Siege
-  // (regulär + OT/SO) und direkter Vergleich (siehe compareTiebreak in
-  // src/stats.js) - dieselbe Reihenfolge wie in der echten Tabelle
+  // Tiebreaker-Basis aus der bereits gespielten Saison: Punkte, direkter
+  // Vergleich (Mini-Tabelle, siehe rankStandings in src/stats.js) sowie
+  // kumulative Tore - dieselbe Reihenfolge wie in der echten Tabelle
   // (computeStandings), damit die Monte-Carlo-Ranglisten unten (inkl.
   // Playoff-/Play-in-/Play-out-Seeding) konsistent zur echten Tabelle sind.
   const startStandings = computeStandings(teams, finalGames)
   const startPts = {}
-  const startWins = {}
   const startGF = {}
   const startGA = {}
   startStandings.forEach((r) => {
     startPts[r.team.id] = r.pts
-    startWins[r.team.id] = r.w + r.otw
-    // Kumulative Saison-Tore als Tiebreaker-Basis (TD / erzielte Tore, Stufe 4/5),
+    // Kumulative Saison-Tore als Tiebreaker-Basis (TD / erzielte Tore, Stufe 3/4),
     // auf derselben Grundlage wie computeStandings (voller Endstand inkl. OT/SO-
     // Entscheidungstor). Die Simulation unten zählt die Restspiele konsistent dazu.
     startGF[r.team.id] = r.gf
@@ -282,8 +280,6 @@ export function computeFixtures(teams, games, settings, players = [], initialRat
     if (!spec) continue
     startPts[g.homeTeamId] = (startPts[g.homeTeamId] || 0) + spec.home
     startPts[g.awayTeamId] = (startPts[g.awayTeamId] || 0) + spec.away
-    const winnerId = spec.homeWins ? g.homeTeamId : g.awayTeamId
-    startWins[winnerId] = (startWins[winnerId] || 0) + 1
 
     const key = g.homeTeamId < g.awayTeamId ? `${g.homeTeamId}|${g.awayTeamId}` : `${g.awayTeamId}|${g.homeTeamId}`
     let entry = startH2H.get(key)
@@ -316,7 +312,7 @@ export function computeFixtures(teams, games, settings, players = [], initialRat
     date: g.date,
   }))
 
-  return { fixtures, startPts, startWins, startGF, startGA, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount: overriddenGames.length }
+  return { fixtures, startPts, startGF, startGA, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount: overriddenGames.length }
 }
 
 const FORECAST_GOAL_TRUNCATION = 30 // Poisson(k>30; λ<=6) numerisch vernachlässigbar (<1e-12)
@@ -585,7 +581,7 @@ export function simulateSeasonProjections(
   settings,
   { runs = SIMULATION_RUNS, seed = 12345, players = [], initialRatings, overrides, trackPaths = false } = {}
 ) {
-  const { fixtures, startPts, startWins, startGF, startGA, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount } =
+  const { fixtures, startPts, startGF, startGA, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount } =
     computeFixtures(teams, games, settings, players, initialRatings, overrides)
 
   // Ohne offene, noch zu simulierende Spiele UND ohne What-if-Vorgaben gibt
@@ -667,17 +663,15 @@ export function simulateSeasonProjections(
 
   for (let sim = 0; sim < runs; sim++) {
     const pts = {}
-    const wins = {}
     const gf = {}
     const ga = {}
     teamIds.forEach((id) => {
       pts[id] = startPts[id]
-      wins[id] = startWins[id] || 0
       gf[id] = startGF[id] || 0
       ga[id] = startGA[id] || 0
     })
-    // Direkter Vergleich (Tiebreaker Stufe 3, siehe compareTiebreak in
-    // src/stats.js): startet bei den PUNKTEN aus den bereits gespielten
+    // Direkter Vergleich (Tiebreaker Stufe 2, Mini-Tabelle, siehe rankStandings
+    // in src/stats.js): startet bei den PUNKTEN aus den bereits gespielten
     // Duellen (startH2H) und wird unten pro simuliertem Fixture fortgeschrieben.
     // Pro Simulationslauf eine frische Kopie (inkl. der inneren Objekte, die
     // gleich mutiert werden) - startH2H selbst bleibt unverändert.
@@ -685,7 +679,7 @@ export function simulateSeasonProjections(
     startH2H.forEach((entry, key) => h2h.set(key, { ...entry }))
 
     // --- Regular Season (unverändert ggü. bisherigem simulatePlayoffOdds,
-    //     zusätzlich: Siege + direkter Vergleich für den Tiebreaker) ---
+    //     zusätzlich: direkter Vergleich für den Tiebreaker) ---
     for (const f of fixtures) {
       const { homeGoals, awayGoals, decision } = simulateGameResult(rng, f)
       const homeWon = homeGoals > awayGoals
@@ -703,12 +697,10 @@ export function simulateSeasonProjections(
       if (decision === 'REG') {
         homePts = homeWon ? 3 : 0
         awayPts = homeWon ? 0 : 3
-        wins[homeWon ? f.home : f.away]++
       } else {
         // Unentschieden nach 60 Min., per OT/SO entschieden: 2 Punkte für den Sieger, 1 für den Verlierer
         homePts = homeWon ? 2 : 1
         awayPts = homeWon ? 1 : 2
-        wins[homeWon ? f.home : f.away]++
       }
       pts[f.home] += homePts
       pts[f.away] += awayPts
@@ -721,11 +713,12 @@ export function simulateSeasonProjections(
     }
 
     // Erstelle Tabelle dieser Simulation - Tiebreaker exakt wie die echte
-    // Tabelle (Punkte -> Siege -> direkter Vergleich -> Tordifferenz -> Tore),
-    // siehe compareTiebreak() in src/stats.js.
-    const order = teamIds
-      .map((id) => ({ id, pts: pts[id], wins: wins[id], gf: gf[id], ga: ga[id] }))
-      .sort((a, b) => compareTiebreak(a, b, h2h))
+    // Tabelle (SIHF Art. 71: Punkte -> Mini-Tabelle direkter Vergleich ->
+    // Tordifferenz -> erzielte Tore), siehe rankStandings() in src/stats.js.
+    const order = rankStandings(
+      teamIds.map((id) => ({ id, pts: pts[id], gf: gf[id], ga: ga[id] })),
+      h2h,
+    )
 
     // Zähle Regular-Season-Statistiken
     order.forEach((row, rankIdx) => {

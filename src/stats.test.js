@@ -9,7 +9,48 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fmtSec, fmtPct, fmtNum, fmtChf, plusMinusStr, computeBoxscoreCoverage } from './stats.js'
+import { fmtSec, fmtPct, fmtNum, fmtChf, plusMinusStr, computeBoxscoreCoverage, rankStandings, buildHeadToHeadPointsMap, computeStandings } from './stats.js'
+
+test('BUG-12: zyklischer Dreiervergleich wird transitiv per Mini-Tabelle gelöst (reihenfolge-unabhängig)', () => {
+  // A schlägt B, B schlägt C, C schlägt A (je 3:0, Regulation) -> paarweiser
+  // direkter Vergleich ist zyklisch (nicht transitiv). Alle drei: 3 Pkt,
+  // Mini-Tabelle je 3, Tordifferenz je 0, Tore je 3 -> Rest = Team-ID.
+  const games = [
+    { status: 'final', homeTeamId: 'A', awayTeamId: 'B', homeGoals: 3, awayGoals: 0, decision: 'REG' },
+    { status: 'final', homeTeamId: 'B', awayTeamId: 'C', homeGoals: 3, awayGoals: 0, decision: 'REG' },
+    { status: 'final', homeTeamId: 'C', awayTeamId: 'A', homeGoals: 3, awayGoals: 0, decision: 'REG' },
+  ]
+  const h2h = buildHeadToHeadPointsMap(games)
+  const rows = ['A', 'B', 'C'].map((id) => ({ id, pts: 3, gf: 3, ga: 3 }))
+
+  const order1 = rankStandings(rows, h2h).map((r) => r.id)
+  // Gleiche Eingabe in umgekehrter Reihenfolge MUSS dieselbe Rangliste liefern
+  // (der alte paarweise Comparator war hier reihenfolge-abhängig = der Bug).
+  const order2 = rankStandings([...rows].reverse(), h2h).map((r) => r.id)
+  assert.deepEqual(order1, order2)
+  assert.deepEqual(order1, ['A', 'B', 'C'])
+
+  // Mini-Tabelle schlägt durch: A 6 (schlägt B & C), B 3 (schlägt C), C 0.
+  const games2 = [
+    { status: 'final', homeTeamId: 'A', awayTeamId: 'B', homeGoals: 2, awayGoals: 1, decision: 'REG' },
+    { status: 'final', homeTeamId: 'A', awayTeamId: 'C', homeGoals: 2, awayGoals: 1, decision: 'REG' },
+    { status: 'final', homeTeamId: 'B', awayTeamId: 'C', homeGoals: 2, awayGoals: 1, decision: 'REG' },
+  ]
+  const rows2 = ['A', 'B', 'C'].map((id) => ({ id, pts: 3, gf: 10, ga: 10 })) // gleiche Pkt & TD -> Mini-Tabelle entscheidet
+  assert.deepEqual(rankStandings(rows2, buildHeadToHeadPointsMap(games2)).map((r) => r.id), ['A', 'B', 'C'])
+
+  // Keine "Anzahl Siege"-Stufe mehr: gleiche Pkt, A mehr Siege, aber B hat den
+  // direkten Vergleich -> B rankt vor A (Siege sind kein Kriterium in Art. 71).
+  const games3 = [
+    { status: 'final', homeTeamId: 'B', awayTeamId: 'A', homeGoals: 3, awayGoals: 0, decision: 'REG' }, // B gewinnt direkt
+  ]
+  // A: 1 Reg-Sieg + 1 OT-Sieg = 5 Pkt, 2 Siege; B: 1 Reg-Sieg (gegen A) + ... konstruiere Gleichstand auf 5 Pkt
+  const rowsAB = [
+    { id: 'A', pts: 5, gf: 12, ga: 8 },
+    { id: 'B', pts: 5, gf: 10, ga: 9 },
+  ]
+  assert.deepEqual(rankStandings(rowsAB, buildHeadToHeadPointsMap(games3)).map((r) => r.id), ['B', 'A'])
+})
 
 test('BUG-01: computeBoxscoreCoverage erkennt unvollständige Boxscore-Abdeckung', () => {
   const g = (id, ps) => ({ id, status: 'final', homeTeamId: 'H', awayTeamId: 'A', homeGoals: 2, awayGoals: 1, decision: 'REG', playerStats: ps })
