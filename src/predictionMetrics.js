@@ -62,9 +62,23 @@ export function joinPredictionsWithResults(predictions, games) {
   return rows
 }
 
+// Ein Spiel mit genau 50.0% hat keinen Favoriten - es als Heim-Tipp zu werten
+// wäre willkürlich. Solche "pick'em"-Spiele werden aus Accuracy/Favoriten-
+// Trefferquote ausgeschlossen (und separat ausgewiesen), BUG-04.
+const PICKEM_EPS = 1e-9
+export function isPickEm(r) {
+  return !!r && r.favoriteProbability != null && Math.abs(r.favoriteProbability - 0.5) < PICKEM_EPS
+}
+
+export function countPickEm(rows) {
+  return (rows || []).filter(isPickEm).length
+}
+
 export function computeAccuracy(rows) {
   if (!rows || rows.length === 0) return null
-  return rows.filter((r) => r.correct).length / rows.length
+  const decided = rows.filter((r) => !isPickEm(r))
+  if (decided.length === 0) return null
+  return decided.filter((r) => r.correct).length / decided.length
 }
 
 // Standard binärer Brier Score: Mittelwert von (p_home - tatsächlicherHeimsieg)².

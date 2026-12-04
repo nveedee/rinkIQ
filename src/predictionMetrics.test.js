@@ -10,7 +10,20 @@ import {
   computeGoalsEvaluation,
   computeBrierSkillScore,
   computeTeamStats,
+  computeAccuracy,
+  computeFavoriteWinRate,
+  countPickEm,
 } from './predictionMetrics.js'
+
+test('BUG-04: 50.0%-Spiele zählen nicht in Accuracy/Favoriten-Quote, Anzahl ausweisbar', () => {
+  const rows = [row(0.7, true), row(0.3, false), row(0.5, true), row(0.5, false)]
+  // 2 entschiedene Spiele, beide korrekt -> Accuracy 1.0 (die beiden 50%-Spiele ausgeschlossen)
+  assert.equal(computeAccuracy(rows), 1)
+  assert.equal(computeFavoriteWinRate(rows), 1)
+  assert.equal(countPickEm(rows), 2)
+  // nur 50%-Spiele -> keine definierte Favoriten-Quote
+  assert.equal(computeAccuracy([row(0.5, true), row(0.5, false)]), null)
+})
 
 function homeRow(p, homeWon) {
   return { homeWon, prediction: { homeWinProbability: p, awayWinProbability: 1 - p }, game: { homeTeamId: 'A', awayTeamId: 'B', decision: 'REG' } }

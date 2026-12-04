@@ -23,7 +23,7 @@ import {
   computeCumulativeSeries, computeMAE, computeAggregateBias, computeGoalsEvaluation, computeOtSoBreakdown,
   computeCalibrationBins10, computeECE, computeRollingSeries, computeSegments,
   computeTeamStats, computeBiggestMisses, computeDrift, computeModelVersionBreakdown,
-  computeBrierSkillScore,
+  computeBrierSkillScore, countPickEm,
 } from '../predictionMetrics.js'
 
 // Favorit unter dieser Schwelle gilt als "Toss-up" (quasi offenes Spiel) statt
@@ -83,6 +83,7 @@ export default function ModelPerformance() {
   const calibrationBins = useMemo(() => computeCalibrationBins10(rows), [rows])
   const ece = useMemo(() => computeECE(rows, calibrationBins), [rows, calibrationBins])
   const favoriteWinRate = useMemo(() => computeFavoriteWinRate(rows), [rows])
+  const pickEmCount = useMemo(() => countPickEm(rows), [rows])
   const upsetRate = useMemo(() => computeUpsetRate(rows), [rows])
   const checkpoints = useMemo(() => computeCheckpoints(rows), [rows])
   const series = useMemo(() => computeCumulativeSeries(rows), [rows])
@@ -200,6 +201,11 @@ export default function ModelPerformance() {
             <div className="tile"><div className="label">Ø vorhergesagt (Heim)</div><div className="value mono">{fmtPct(bias?.avgPredicted)}</div></div>
             <div className="tile"><div className="label">Tatsächliche Heimsiegrate</div><div className="value mono">{fmtPct(bias?.actualRate)}</div></div>
           </div>
+          {pickEmCount > 0 && (
+            <div className="muted mb" style={{ fontSize: 12 }}>
+              {pickEmCount} {pickEmCount === 1 ? 'Spiel' : 'Spiele'} mit genau 50.0 % (kein Favorit) {pickEmCount === 1 ? 'ist' : 'sind'} aus Accuracy und «Favorit gewinnt» ausgeschlossen.
+            </div>
+          )}
           {/* Brier Skill Score gegen die laufende Heimquote (KPI) */}
           {bss && (
             <div className="tiles mb" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
