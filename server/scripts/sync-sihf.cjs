@@ -838,6 +838,11 @@ async function main() {
 
   log('[SIHF SYNC]' + (write ? '' : ' (DRY RUN - es wird nichts geschrieben)'))
 
+  // Vor jedem echten Schreib-Lauf automatisch ein db.json-Backup (Dry-Run:
+  // nichts). Zentral in backup.cjs, damit SIHF-Sync und NL-Detail-Backfill
+  // dieselbe Sicherung bekommen.
+  require('../backup.cjs').preBackfillBackup({ write, reason: 'backfill-sihf', log })
+
   try {
     if (discover) {
       const db = readDb()

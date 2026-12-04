@@ -125,6 +125,19 @@ function createBackup({ reason = 'auto', now = new Date() } = {}) {
   return { file, path: dest, size: gz.length, reason: safeReason, rotated }
 }
 
+// Pre-Backfill-Hook: vor einem ECHTEN (--write) Backfill automatisch sichern.
+// Im Dry-Run (write=false) passiert bewusst nichts. Zentral gehalten, damit
+// JEDER Backfill-Einstieg (SIHF-Sync + NL-Detail-Backfill) dieselbe Sicherung
+// bekommt - so läuft auf Produktion (Render) vor jedem Schreib-Backfill
+// garantiert erst ein Backup. Gibt die Backup-Info bzw. null zurück.
+function preBackfillBackup({ write = false, reason = 'backfill', log = () => {} } = {}) {
+  if (!write) return null
+  const info = createBackup({ reason })
+  if (info) log(`[BACKUP] Pre-Backfill: ${info.file} (${info.size} B)`)
+  else log('[BACKUP] Pre-Backfill: keine db.json vorhanden - übersprungen.')
+  return info
+}
+
 // Kompakter Status fürs Admin-Dashboard: Anzahl + Alter/Grösse des jüngsten.
 function latestBackupInfo() {
   const all = listBackups()
@@ -186,7 +199,7 @@ function restoreBackup({ file = null, dryRun = false } = {}) {
 }
 
 module.exports = {
-  createBackup, rotateBackups, listBackups, latestBackupInfo, restoreBackup,
+  createBackup, preBackfillBackup, rotateBackups, listBackups, latestBackupInfo, restoreBackup,
   BACKUP_DIR, DB_PATH, DAILY_KEEP, WEEKLY_KEEP,
   _internal: { dayKey, weekKey, tsForFile, parseFileTs, FILE_RE },
 }

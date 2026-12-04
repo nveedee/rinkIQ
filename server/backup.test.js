@@ -107,6 +107,22 @@ test('restoreBackup: unbekannte Datei wird abgewiesen (kein Pfad-Traversal)', ()
   assert.throws(() => backup.restoreBackup({ file: '../../etc/passwd' }), /nicht gefunden/)
 })
 
+test('preBackfillBackup: --write legt ein Backup an', () => {
+  clearBackups()
+  writeDb({ teams: [{ id: 't' }], players: [], games: [{ id: 'g' }] })
+  const r = backup.preBackfillBackup({ write: true, reason: 'resync-nl' })
+  assert.ok(r && fs.existsSync(r.path), 'Backup-Datei existiert')
+  assert.equal(backup.listBackups().length, 1, 'genau ein Backup angelegt')
+})
+
+test('preBackfillBackup: Dry-Run (write=false) sichert nichts', () => {
+  clearBackups()
+  writeDb({ teams: [], players: [], games: [] })
+  const r = backup.preBackfillBackup({ write: false })
+  assert.equal(r, null, 'kein Backup im Dry-Run')
+  assert.equal(backup.listBackups().length, 0, 'keine Backup-Datei angelegt')
+})
+
 test('latestBackupInfo liefert Anzahl und jüngstes Backup', () => {
   clearBackups()
   const base = new Date('2026-12-04T12:00:00Z')

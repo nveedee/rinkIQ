@@ -20,7 +20,10 @@
 //   node server/scripts/backfill-nl-game-details.js --write --batch 20  (Requests/Batch, Pause dazwischen)
 // ---------------------------------------------------------------------------
 
+import { createRequire } from 'module'
 import { runNlGameDetailSync } from '../nlGameDetailSync.js'
+
+const backup = createRequire(import.meta.url)('../backup.cjs')
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)) }
 
@@ -37,6 +40,9 @@ async function main() {
   const pauseMs = getArg('--pause-ms', 3000) // Pause zwischen Batches (Höflichkeit ggü. der API, siehe Erkundung: 10-Min-Cache)
 
   console.log(`[BACKFILL] Historischer NL-Game-Detail-Import${force ? ' (RESYNC erzwungen)' : ''}${write ? '' : ' (DRY RUN - es wird nichts geschrieben)'}`)
+
+  // Vor jedem echten Schreib-Backfill automatisch sichern (Dry-Run: nichts).
+  backup.preBackfillBackup({ write, reason: force ? 'resync-nl' : 'backfill-nl', log: (...a) => console.log(...a) })
 
   let totalUpdated = 0, totalErrors = 0, totalChecked = 0
   if (force) {
