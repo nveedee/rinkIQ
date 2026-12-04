@@ -367,7 +367,7 @@ export default function ModelPerformance() {
                 <tbody>
                   <SegmentRow label="Heimfavorit" m={segments.homeFavorite} />
                   <SegmentRow label="Auswärtsfavorit" m={segments.awayFavorite} />
-                  <SegmentRow label="Enges Spiel (45–55%)" m={segments.closeGames} />
+                  <SegmentRow label="Enges Spiel (50–55%)" m={segments.closeGames} />
                   <SegmentRow label="Leichter Favorit (55–65%)" m={segments.lightFavorites} />
                   <SegmentRow label="Klarer Favorit (65–80%)" m={segments.clearFavorites} />
                   <SegmentRow label="Sehr klarer Favorit (>80%)" m={segments.veryClearFavorites} />

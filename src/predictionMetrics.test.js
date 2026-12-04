@@ -112,6 +112,12 @@ test('performance UI uses distinct labels for ECE, aggregate bias, and snapshot 
   assert.match(page, /Bins mit weniger als 20 Spielen/)
 })
 
+test('BUG-03: Segment-Label "Enges Spiel" nennt den realen Bereich 50–55% (nicht 45–55%)', () => {
+  const page = fs.readFileSync(new URL('./pages/ModelPerformance.jsx', import.meta.url), 'utf8')
+  assert.match(page, /Enges Spiel \(50–55%\)/)
+  assert.doesNotMatch(page, /45–55%/)
+})
+
 test('computeBrierSkillScore: perfekte Prognosen -> BSS = 1', () => {
   const rows = [homeRow(1, true), homeRow(0, false), homeRow(1, true)]
   const r = computeBrierSkillScore(rows)

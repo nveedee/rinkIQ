@@ -371,7 +371,9 @@ export function computeSegments(rows) {
   const r = rows || []
   const homeFavorite = r.filter((x) => x.favoriteIsHome)
   const awayFavorite = r.filter((x) => !x.favoriteIsHome)
-  const closeGames = r.filter((x) => x.favoriteProbability >= 0.45 && x.favoriteProbability < 0.55)
+  // favoriteProbability ist gefaltet (max(p,1-p)) und damit immer >= 0.5 - die
+  // untere Grenze ist 0.50, nicht 0.45 (BUG-03: irreführendes Label behoben).
+  const closeGames = r.filter((x) => x.favoriteProbability >= 0.50 && x.favoriteProbability < 0.55)
   const lightFavorites = r.filter((x) => x.favoriteProbability >= 0.55 && x.favoriteProbability < 0.65)
   const clearFavorites = r.filter((x) => x.favoriteProbability >= 0.65 && x.favoriteProbability < 0.80)
   const veryClearFavorites = r.filter((x) => x.favoriteProbability >= 0.80)
