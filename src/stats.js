@@ -262,10 +262,24 @@ function num(v) {
 // aus apiStats und sind davon NICHT betroffen.
 export function computeBoxscoreCoverage(games) {
   const finals = (games || []).filter(isFinalGame)
-  const withBoxscore = finals.filter((g) =>
-    (g.playerStats || []).some((s) => typeof s.sog === 'number' || typeof s.toiSec === 'number')
-  ).length
-  return { total: finals.length, withBoxscore, complete: finals.length > 0 && withBoxscore === finals.length }
+  // SOG/TOI/Paraden kommen aus dem SIHF-Boxscore ODER (Fallback) der NL-Detail-
+  // API (shotsOnGoalNl/toiSecNl/savesNl) - beide zählen als abgedeckt, seit die
+  // NL-Felder übernommen werden (TOI pro Feldspieler via `toi`).
+  const hasStats = (g) => (g.playerStats || []).some((s) =>
+    typeof s.sog === 'number' || typeof s.toiSec === 'number' ||
+    typeof s.shotsOnGoalNl === 'number' || typeof s.toiSecNl === 'number')
+  // Die Torhüter-Sieg/Niederlage-Bilanz (decision W/L) liefert NUR der SIHF-
+  // Boxscore; die NL-API kennt sie nicht (bis sie abgeleitet wird, Teil 3).
+  const hasDecision = (g) => (g.playerStats || []).some((s) => s.decision === 'W' || s.decision === 'L')
+  const withBoxscore = finals.filter(hasStats).length
+  const decisionWith = finals.filter(hasDecision).length
+  return {
+    total: finals.length,
+    withBoxscore,
+    complete: finals.length > 0 && withBoxscore === finals.length,
+    decisionWith,
+    decisionComplete: finals.length > 0 && decisionWith === finals.length,
+  }
 }
 
 export function fmtPct(v) {

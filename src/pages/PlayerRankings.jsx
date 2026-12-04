@@ -307,8 +307,10 @@ export default function PlayerRankings() {
   // Boxscore (SIHF-Detail-Sync). Ist dessen Abdeckung < 100%, sind diese Werte
   // systematisch untertrieben - Spalten markieren + Hinweis zeigen (BUG-01).
   const boxscore = computeBoxscoreCoverage(data.games)
-  const BOXSCORE_INCOMPLETE_TITLE = `Unvollständig: SOG/TOI und die Torhüter-Bilanz (S/N/Paraden) stammen aus dem Spiel-Boxscore, der erst für ${boxscore.withBoxscore} von ${boxscore.total} Spielen vorliegt. Diese Werte sind daher aktuell untertrieben. Tore/Assists/Punkte (aus den Saison-Totalen) sind vollständig.`
-  const boxscoreDot = boxscore.complete ? null : <InfoDot title={BOXSCORE_INCOMPLETE_TITLE} />
+  const STATS_INCOMPLETE_TITLE = `Unvollständig: SOG/TOI/Paraden stammen aus dem Spiel-Boxscore (SIHF oder NL-Detail) und liegen erst für ${boxscore.withBoxscore} von ${boxscore.total} Spielen vor. Tore/Assists/Punkte (aus den Saison-Totalen) sind vollständig.`
+  const DECISION_INCOMPLETE_TITLE = `Unvollständig: die Torhüter-Sieg/Niederlage-Bilanz (S/N) liefert nur der SIHF-Boxscore und liegt erst für ${boxscore.decisionWith} von ${boxscore.total} Spielen vor.`
+  const statsDot = boxscore.complete ? null : <InfoDot title={STATS_INCOMPLETE_TITLE} />
+  const decisionDot = boxscore.decisionComplete ? null : <InfoDot title={DECISION_INCOMPLETE_TITLE} />
 
   // Haupttabelle für Skater - bewusst genau die vom Nutzer priorisierten
   // Spalten (Rank/Spieler/Team/Pos/GP/G/A/P/P-GP/SOG/+-/Impact/Marktwert);
@@ -324,7 +326,7 @@ export default function PlayerRankings() {
     { key: 'assists', label: 'A', num: true },
     { key: 'points', label: 'P', num: true, render: (r) => <strong>{r.points}</strong> },
     { key: 'ppg', label: 'P/GP', num: true, value: (r) => (r.gp > 0 ? r.points / r.gp : -1), render: (r) => (r.gp > 0 ? (r.points / r.gp).toFixed(2) : '–') },
-    { key: 'sog', label: <>SOG{boxscoreDot}</>, title: boxscore.complete ? undefined : BOXSCORE_INCOMPLETE_TITLE, num: true, hideSm: true, value: (r) => r.sog ?? -1, render: (r) => r.sog ?? <span className="muted">–</span> },
+    { key: 'sog', label: <>SOG{statsDot}</>, title: boxscore.complete ? undefined : STATS_INCOMPLETE_TITLE, num: true, hideSm: true, value: (r) => r.sog ?? -1, render: (r) => r.sog ?? <span className="muted">–</span> },
     { key: 'plusMinus', label: '+/–', num: true, hideSm: true, value: (r) => r.plusMinus,
       render: (r) => <span style={{ color: r.plusMinus > 0 ? 'var(--good)' : r.plusMinus < 0 ? 'var(--bad)' : 'inherit' }}>{plusMinusStr(r.plusMinus)}</span> },
     {
@@ -345,11 +347,11 @@ export default function PlayerRankings() {
     { key: 'name', label: 'Torhüter', left: true, noSort: true, render: nameCell },
     { key: 'team', label: 'Team', left: true, noSort: true, render: teamCell },
     { key: 'gp', label: 'GP', num: true },
-    { key: 'wins', label: <>S{boxscoreDot}</>, title: boxscore.complete ? undefined : BOXSCORE_INCOMPLETE_TITLE, num: true },
-    { key: 'losses', label: <>N{boxscoreDot}</>, title: boxscore.complete ? undefined : BOXSCORE_INCOMPLETE_TITLE, num: true },
+    { key: 'wins', label: <>S{decisionDot}</>, title: boxscore.decisionComplete ? undefined : DECISION_INCOMPLETE_TITLE, num: true },
+    { key: 'losses', label: <>N{decisionDot}</>, title: boxscore.decisionComplete ? undefined : DECISION_INCOMPLETE_TITLE, num: true },
     { key: 'savePct', label: 'SV%', num: true, value: (r) => r.savePct ?? -1, render: (r) => fmtPct(r.savePct) },
     { key: 'gaa', label: 'GTS', num: true, title: 'Gegentorschnitt', value: (r) => r.gaa ?? 99, render: (r) => fmtNum(r.gaa) },
-    { key: 'saves', label: <>Paraden{boxscoreDot}</>, title: boxscore.complete ? undefined : BOXSCORE_INCOMPLETE_TITLE, num: true, hideSm: true },
+    { key: 'saves', label: <>Paraden{statsDot}</>, title: boxscore.complete ? undefined : STATS_INCOMPLETE_TITLE, num: true, hideSm: true },
     { key: 'shutouts', label: 'SO', num: true },
     {
       key: 'rating', num: true, title: GOALIE_RATING_TOOLTIP,
@@ -438,9 +440,12 @@ export default function PlayerRankings() {
 
       {/* 4) Haupt-Ranking - das Herzstück der Seite */}
       <SectionHeader title="Player Ranking" caption="Alle Kaderspieler mit Saison-Stats, sortierbar per Klick auf die Spaltenköpfe." />
-      {!boxscore.complete && (
+      {(!boxscore.complete || !boxscore.decisionComplete) && (
         <p className="muted" style={{ marginTop: '-0.25rem' }}>
-          Hinweis: <strong>SOG, TOI</strong> und die Torhüter-Bilanz (<strong>S/N/Paraden</strong>) sind unvollständig – der Spiel-Boxscore liegt erst für {boxscore.withBoxscore}/{boxscore.total} Spielen vor. Tore/Assists/Punkte (aus den Saison-Totalen) sind vollständig.
+          Hinweis:{' '}
+          {!boxscore.complete && <><strong>SOG/TOI/Paraden</strong> liegen erst für {boxscore.withBoxscore}/{boxscore.total} Spielen vor (SIHF- oder NL-Boxscore). </>}
+          {!boxscore.decisionComplete && <>Die Torhüter-<strong>S/N</strong>-Bilanz liegt erst für {boxscore.decisionWith}/{boxscore.total} Spielen vor (nur SIHF). </>}
+          Tore/Assists/Punkte (aus den Saison-Totalen) sind vollständig.
         </p>
       )}
       <div className="card card-pad mb">

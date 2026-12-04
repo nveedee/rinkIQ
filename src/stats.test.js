@@ -79,20 +79,29 @@ test('BUG-12: zyklischer Dreiervergleich wird transitiv per Mini-Tabelle gelöst
   assert.deepEqual(rankStandings(rowsAB, buildHeadToHeadPointsMap(games3)).map((r) => r.id), ['B', 'A'])
 })
 
-test('BUG-01: computeBoxscoreCoverage erkennt unvollständige Boxscore-Abdeckung', () => {
+test('computeBoxscoreCoverage: SOG/TOI via SIHF ODER NL; Torhüter-S/N nur SIHF', () => {
   const g = (id, ps) => ({ id, status: 'final', homeTeamId: 'H', awayTeamId: 'A', homeGoals: 2, awayGoals: 1, decision: 'REG', playerStats: ps })
-  const withBox = g('1', [{ playerId: 'p1', sog: 3 }])          // kanonisches sog -> Boxscore vorhanden
-  const nlOnly = g('2', [{ playerId: 'p2', shotsOnGoalNl: 3, points: 1 }]) // nur NL-Felder -> kein Boxscore
-  const scheduled = { id: '3', status: 'scheduled', playerStats: [] }
+  const sihf = g('1', [{ playerId: 'p1', sog: 3, decision: 'W' }])          // SIHF: SOG/TOI + S/N
+  const nl = g('2', [{ playerId: 'p2', shotsOnGoalNl: 3, toiSecNl: 900, points: 1 }]) // NL: SOG/TOI, aber kein W/L
+  const none = g('3', [{ playerId: 'p3', points: 1 }])                      // weder noch
+  const scheduled = { id: '4', status: 'scheduled', playerStats: [] }
 
-  const cov = computeBoxscoreCoverage([withBox, nlOnly, scheduled])
-  assert.equal(cov.total, 2)          // nur final-Spiele zählen
-  assert.equal(cov.withBoxscore, 1)
-  assert.equal(cov.complete, false)
+  const cov = computeBoxscoreCoverage([sihf, nl, none, scheduled])
+  assert.equal(cov.total, 3)                 // nur final-Spiele
+  assert.equal(cov.withBoxscore, 2)          // SIHF + NL zählen für SOG/TOI
+  assert.equal(cov.complete, false)          // 'none' fehlt
+  assert.equal(cov.decisionWith, 1)          // nur das SIHF-Spiel hat W/L
+  assert.equal(cov.decisionComplete, false)
 
-  const full = computeBoxscoreCoverage([withBox])
+  const full = computeBoxscoreCoverage([sihf])
   assert.equal(full.complete, true)
-  assert.deepEqual(computeBoxscoreCoverage([]), { total: 0, withBoxscore: 0, complete: false })
+  assert.equal(full.decisionComplete, true)
+
+  const nlFull = computeBoxscoreCoverage([nl])
+  assert.equal(nlFull.complete, true)        // NL deckt SOG/TOI ab
+  assert.equal(nlFull.decisionComplete, false) // aber nicht die S/N-Bilanz
+
+  assert.deepEqual(computeBoxscoreCoverage([]), { total: 0, withBoxscore: 0, complete: false, decisionWith: 0, decisionComplete: false })
 })
 
 test('fmtSec: rundet niemals auf ":60" hoch (Regressionstest für den 8:60-Bug)', () => {

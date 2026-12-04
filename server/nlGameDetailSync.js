@@ -162,6 +162,11 @@ function mapSkaterFields(row) {
     shotsMissed: toNullableNumber(row.shm),
     shotsBlocked: toNullableNumber(row.shb), // eigener Schuss wurde vom Gegner geblockt
     blockedShots: toNullableNumber(row.bks), // Spieler hat selbst einen gegnerischen Schuss geblockt (defensiv)
+    // Gesamte Eiszeit in Sekunden (NL-API `toi`, verifiziert: Feldspieler
+    // 398-1309s). Fallback-Name analog den übrigen NL-Feldern; computePlayerStats
+    // liest `toiSec ?? toiSecNl` (src/stats.js). Bei Torhütern ist `toi`=0 (die
+    // NL-API liefert keine Torhüter-Eiszeit) - toNullableNumber(0)=0 bleibt.
+    toiSecNl: toNullableNumber(row.toi),
     toiEqSec: toNullableNumber(row.toiEq),
     toiPpSec: toNullableNumber(row.toiPp),
     toiPkSec: toNullableNumber(row.toiPk),
