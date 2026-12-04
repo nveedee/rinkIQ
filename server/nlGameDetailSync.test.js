@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { parseAndMergeGameDetail } from './nlGameDetailSync.js'
+import { parseAndMergeGameDetail, deriveGoalieDecisionsForSide } from './nlGameDetailSync.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE_PATH = path.join(__dirname, 'data', 'fixtures', 'nl-game-detail-sample.json')
@@ -100,6 +100,41 @@ test('parseAndMergeGameDetail: TOI (gesamt + EQ/PP/PK) vorhanden', () => {
   assert.ok(skater, 'mindestens ein Spieler sollte Powerplay-TOI > 0 haben')
   assert.ok(game.playerStats.some((s) => s.toiPkSec != null))
   assert.ok(game.playerStats.some((s) => s.toiEqSec != null))
+  // Teil 2: Feldspieler-Gesamteiszeit (row.toi -> toiSecNl) wird übernommen.
+  assert.ok(game.playerStats.some((s) => s.toiSecNl != null && s.toiSecNl > 0), 'mindestens ein Spieler sollte eine Gesamt-TOI (toiSecNl) > 0 haben')
+})
+
+test('deriveGoalieDecisionsForSide: nur eindeutig (1 gespielter Torhüter)', () => {
+  const starter = { position: 'goalkeeper', number: '30', svs: 25, ga: 2 }
+  const backup = { position: 'goalkeeper', number: '31', svs: 0, ga: 0 } // nicht gespielt
+  // Sieger, ein Torhüter -> W, kein Shutout (ga>0)
+  assert.deepEqual(deriveGoalieDecisionsForSide([starter, backup], true), [{ number: '30', decision: 'W', shutout: false }])
+  // Verlierer -> L
+  assert.deepEqual(deriveGoalieDecisionsForSide([starter, backup], false), [{ number: '30', decision: 'L', shutout: false }])
+  // Shutout: 0 Gegentore bei Schüssen
+  assert.deepEqual(deriveGoalieDecisionsForSide([{ position: 'goalkeeper', number: '30', svs: 28, ga: 0 }], true), [{ number: '30', decision: 'W', shutout: true }])
+  // Torhüterwechsel (2 gespielt) -> keine Zuordnung (mehrdeutig)
+  assert.deepEqual(deriveGoalieDecisionsForSide([{ position: 'goalkeeper', number: '30', svs: 10, ga: 3 }, { position: 'goalkeeper', number: '31', svs: 12, ga: 1 }], true), [])
+  // kein gespielter Torhüter -> leer
+  assert.deepEqual(deriveGoalieDecisionsForSide([backup], true), [])
+})
+
+test('parseAndMergeGameDetail: Torhüter-Entscheidung W/L abgeleitet, SIHF nicht überschrieben', () => {
+  const { db, game } = buildTestDb()
+  parseAndMergeGameDetail(db, game, raw, () => {})
+  // Fixture: Lugano (home) 6:3 -> Schlegel (#34) spielte allein -> W; GSHC
+  // Charlin (#38) spielte allein -> L. Spieler-IDs = player_<playerId>.
+  const schlegel = game.playerStats.find((s) => s.playerId === 'player_' + raw.lineupHome.flatMap((g) => g.players).find((p) => p.number === '34').playerId)
+  const charlin = game.playerStats.find((s) => s.playerId === 'player_' + raw.lineupAway.flatMap((g) => g.players).find((p) => p.number === '38').playerId)
+  assert.equal(schlegel.decision, 'W')
+  assert.equal(charlin.decision, 'L')
+
+  // Erneuter Lauf mit bereits (von SIHF) gesetzter Entscheidung: NICHT überschreiben.
+  const { db: db2, game: game2 } = buildTestDb()
+  const homeGoalieId = 'player_' + raw.lineupHome.flatMap((g) => g.players).find((p) => p.number === '34').playerId
+  game2.playerStats.push({ playerId: homeGoalieId, decision: 'L', shutout: false }) // vorgetäuschte SIHF-Quelle
+  parseAndMergeGameDetail(db2, game2, raw, () => {})
+  assert.equal(game2.playerStats.find((s) => s.playerId === homeGoalieId).decision, 'L', 'bestehende SIHF-Entscheidung bleibt unangetastet')
 })
 
 test('parseAndMergeGameDetail: Goalie-Daten vorhanden', () => {

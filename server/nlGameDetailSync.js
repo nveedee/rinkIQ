@@ -190,6 +190,25 @@ function mapGoalieFields(row) {
   }
 }
 
+// Torhüter-Sieg/Niederlage-Entscheidung (W/L) + Shutout EINES Teams aus den
+// NL-Goalie-Rows + Spielausgang ableiten. Die NL-API liefert die Entscheidung
+// selbst nicht; sie wird hier mit der EXAKT GLEICHEN Regel wie der SIHF-
+// Boxscore (server/scripts/sync-sihf.cjs) hergeleitet: nur EINDEUTIG, d.h. wenn
+// GENAU EIN Torhüter des Teams gespielt hat (shots = saves+ga > 0). Bei einem
+// Torhüterwechsel ist die offizielle Entscheidung nicht eindeutig ableitbar
+// (wer war beim spielentscheidenden Tor im Tor?) - dann bewusst KEINE Zuordnung
+// (leeres Ergebnis) statt zu raten. Reine Funktion (ohne DB) - testbar.
+// `teamWon` = Hat dieses Team gewonnen? Gibt Array [{ number, decision, shutout }].
+export function deriveGoalieDecisionsForSide(goalieRows, teamWon) {
+  const played = (goalieRows || [])
+    .filter((r) => r && r.position === 'goalkeeper')
+    .map((r) => ({ number: r.number, saves: toNullableNumber(r.svs) || 0, ga: toNullableNumber(r.ga) || 0 }))
+    .filter((r) => r.saves + r.ga > 0)
+  if (played.length !== 1) return []
+  const g = played[0]
+  return [{ number: g.number, decision: teamWon ? 'W' : 'L', shutout: g.ga === 0 && g.saves + g.ga > 0 }]
+}
+
 // Rohe Schuss-Objekte einer Seite (shotsHome/shotsAway) -> unser Zielformat
 // (siehe Auftrag Punkt 5). `pid` -> lokale playerId (über externalId,
 // nicht übernommen falls kein Treffer - dann bleibt playerId null, der Shot
@@ -326,6 +345,27 @@ export function parseAndMergeGameDetail(db, game, raw, log) {
   }
   applySide(raw.playerStatsHome, numToPlayerHome)
   applySide(raw.playerStatsAway, numToPlayerAway)
+
+  // Torhüter-Entscheidung (W/L) + Shutout ableiten (NL liefert sie nicht) -
+  // eindeutige Fälle wie SIHF. Ein bereits (von SIHF) gesetztes decision/shutout
+  // wird NICHT überschrieben - SIHF bleibt die kanonische Quelle.
+  const winnerIsHome = game.homeGoals > game.awayGoals
+  const winnerIsAway = game.awayGoals > game.homeGoals
+  const applyDecisions = (rows, numToPlayer, teamWon) => {
+    for (const d of deriveGoalieDecisionsForSide(rows, teamWon)) {
+      const externalId = numToPlayer.get(String(d.number))
+      const localPlayer = externalId ? playerByExternalId.get(String(externalId)) : null
+      if (!localPlayer) continue
+      const entry = game.playerStats.find((s) => s.playerId === localPlayer.id)
+      if (!entry) continue
+      if (entry.decision == null) entry.decision = d.decision
+      if (entry.shutout == null && d.shutout) entry.shutout = true
+    }
+  }
+  if (winnerIsHome || winnerIsAway) {
+    applyDecisions(raw.playerStatsHome, numToPlayerHome, winnerIsHome)
+    applyDecisions(raw.playerStatsAway, numToPlayerAway, winnerIsAway)
+  }
 
   // --- Rohe Schuss-Daten (Punkt 5) - komplett neu, additiv, ersetzt bei
   //     erneutem Sync (sollte wegen nlDetailSyncedAt-Gate nicht vorkommen). ---
