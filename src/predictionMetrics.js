@@ -62,12 +62,14 @@ export function joinPredictionsWithResults(predictions, games) {
   return rows
 }
 
-// Ein Spiel mit genau 50.0% hat keinen Favoriten - es als Heim-Tipp zu werten
-// wäre willkürlich. Solche "pick'em"-Spiele werden aus Accuracy/Favoriten-
-// Trefferquote ausgeschlossen (und separat ausgewiesen), BUG-04.
-const PICKEM_EPS = 1e-9
+// Ein Spiel, dessen Favoriten-Wahrscheinlichkeit auf die angezeigten 50.0%
+// rundet, hat praktisch keinen Favoriten - es als (Heim- oder Auswärts-)Tipp
+// zu werten wäre willkürlich (z.B. RAP–GSE 0.4996, angezeigt als 50.0%, aber
+// als Auswärtsfavorit markiert). Solche "pick'em"-Spiele werden aus Accuracy/
+// Favoriten-Trefferquote ausgeschlossen und separat ausgewiesen (BUG-04).
+// Schwelle an der Anzeigegenauigkeit (1 Nachkommastelle) ausgerichtet.
 export function isPickEm(r) {
-  return !!r && r.favoriteProbability != null && Math.abs(r.favoriteProbability - 0.5) < PICKEM_EPS
+  return !!r && r.favoriteProbability != null && Math.round(r.favoriteProbability * 1000) === 500
 }
 
 export function countPickEm(rows) {
@@ -298,9 +300,15 @@ export function computeOtSoBreakdown(rows) {
 export const CALIBRATION_BINS_10 = Array.from({ length: 10 }, (_, i) => ({
   lo: i / 10, hi: (i + 1) / 10, label: `${i * 10}–${(i + 1) * 10}%`,
 }))
-// Reliability estimates from fewer than 20 matches are too noisy to read as
-// stable calibration evidence; expose this explicitly to the UI.
+// Schwellen für "geringe Aussagekraft", EINE pro Kontext und im UI erklärt
+// (BUG-06). Sie unterscheiden sich bewusst:
+//  - Aggregierte Buckets (Kalibrierungs-Bins, Stärke-Segmente) bündeln viele
+//    Spiele; unter 20 ist die beobachtete Quote zu verrauscht.
+//  - Team-Zellen (Heim/Auswärts je Team) haben pro Saison nur ~13 Spiele; eine
+//    20er-Schwelle würde jede Zelle als "gering" markieren. Daher niedriger (5),
+//    zusätzlich mit Wilson-KI (BUG-05), das die Rest-Unsicherheit mitführt.
 export const CALIBRATION_LOW_SAMPLE_THRESHOLD = 20
+export const TEAM_CELL_MIN_GAMES = 5
 
 export function computeCalibrationBins10(rows) {
   return CALIBRATION_BINS_10.map((b) => {
@@ -408,7 +416,7 @@ export function wilsonInterval(k, n, z = 1.96) {
 // DIESES Teams (eigene Sieg-Wahrscheinlichkeit vs. eigener tatsächlicher
 // Sieg) - bewusst nicht einfach die Heim-Perspektive wiederverwendet, da ein
 // Team abwechselnd Heim und Auswärts ist.
-export function computeTeamStats(rows, minGames = 5) {
+export function computeTeamStats(rows, minGames = TEAM_CELL_MIN_GAMES) {
   const byTeam = new Map()
   const ensure = (teamId) => {
     if (!byTeam.has(teamId)) byTeam.set(teamId, { home: [], away: [] })

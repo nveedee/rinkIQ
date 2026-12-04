@@ -24,6 +24,7 @@ import {
   computeCalibrationBins10, computeECE, computeRollingSeries, computeSegments,
   computeTeamStats, computeBiggestMisses, computeDrift, computeModelVersionBreakdown,
   computeBrierSkillScore, countPickEm,
+  CALIBRATION_LOW_SAMPLE_THRESHOLD, TEAM_CELL_MIN_GAMES,
 } from '../predictionMetrics.js'
 
 // Favorit unter dieser Schwelle gilt als "Toss-up" (quasi offenes Spiel) statt
@@ -294,7 +295,7 @@ export default function ModelPerformance() {
             <div className="row spread mb" style={{ flexWrap: 'wrap', gap: 10 }}>
               <div className="muted" style={{ fontSize: 12.5, maxWidth: 520 }}>
                 10 Bins über die rohe Heim-Wahrscheinlichkeit (0–100%): sind z.B. 60–70%-Prognosen tatsächlich
-                ungefähr 60–70% Heimsiege? Bins mit weniger als 20 Spielen sind als geringe Aussagekraft markiert; auch grössere Stichproben bleiben saison- und mixabhängig.
+                ungefähr 60–70% Heimsiege? Bins mit weniger als {CALIBRATION_LOW_SAMPLE_THRESHOLD} Spielen sind als geringe Aussagekraft markiert; auch grössere Stichproben bleiben saison- und mixabhängig.
               </div>
               <div className="tile" style={{ minWidth: 160 }}>
                 <div className="label">Expected Calibration Error</div>
@@ -404,10 +405,12 @@ export default function ModelPerformance() {
               </table>
             </div>
             <div className="muted card-pad" style={{ fontSize: 11, paddingTop: 0 }}>
-              „gering" = weniger als 5 Spiele, Aussagekraft entsprechend eingeschränkt. „tats."-Spalte zeigt die beobachtete Siegquote mit 95%-Wilson-
-              Konfidenzintervall [low–high] (robust auch bei 0%/100% und kleinem n, anders als ein symmetrischer ±Standardfehler). ⚠︎ = Ø-Prognose liegt
-              ausserhalb dieses Intervalls - ein einzelner, NICHT multiple-comparison-korrigierter Hinweis; bei vielen Zellen sind solche Ausreisser
-              erwartbar (vgl. Health-Report: nach Holm-Korrektur keine Team-Zelle signifikant).
+              „gering" = weniger als {TEAM_CELL_MIN_GAMES} Spiele. Diese Schwelle ist bewusst niedriger als die {CALIBRATION_LOW_SAMPLE_THRESHOLD} bei den
+              aggregierten Kalibrierungs-Bins/Segmenten oben: eine Team-Zelle (Heim bzw. Auswärts) hat pro Saison nur ~13 Spiele, eine 20er-Schwelle würde
+              jede Zelle als „gering" markieren – die Rest-Unsicherheit trägt stattdessen das Wilson-Intervall. „tats."-Spalte zeigt die beobachtete Siegquote
+              mit 95%-Wilson-Konfidenzintervall [low–high] (robust auch bei 0%/100% und kleinem n, anders als ein symmetrischer ±Standardfehler). ⚠︎ =
+              Ø-Prognose liegt ausserhalb dieses Intervalls - ein einzelner, NICHT multiple-comparison-korrigierter Hinweis; bei vielen Zellen sind solche
+              Ausreisser erwartbar (vgl. Health-Report: nach Holm-Korrektur keine Team-Zelle signifikant).
             </div>
           </div>
 
@@ -539,7 +542,7 @@ function SegmentRow({ label, m, extra }) {
 function DriftRow({ label, m }) {
   return (
     <tr>
-      <td className="left">{label}{m.n < 20 && <span className="muted" style={{ marginLeft: 6, fontSize: 10.5 }}>geringe Aussagekraft</span>}</td>
+      <td className="left">{label}{m.n < CALIBRATION_LOW_SAMPLE_THRESHOLD && <span className="muted" style={{ marginLeft: 6, fontSize: 10.5 }}>geringe Aussagekraft</span>}</td>
       <td className="num">{m.n}</td><td className="num">{fmtPct(m.accuracy)}</td>
       <td className="num">{fmtScore(m.brier)}</td><td className="num">{fmtScore(m.logLoss)}</td>
       <td className="num">{fmtScore(m.ece)}</td><td className="num">{fmtPp(m.aggregateBias)}</td>

@@ -14,14 +14,28 @@ import {
   computeFavoriteWinRate,
   countPickEm,
   wilsonInterval,
+  TEAM_CELL_MIN_GAMES,
 } from './predictionMetrics.js'
 
-test('BUG-04: 50.0%-Spiele zählen nicht in Accuracy/Favoriten-Quote, Anzahl ausweisbar', () => {
-  const rows = [row(0.7, true), row(0.3, false), row(0.5, true), row(0.5, false)]
-  // 2 entschiedene Spiele, beide korrekt -> Accuracy 1.0 (die beiden 50%-Spiele ausgeschlossen)
+test('BUG-06: getrennte, benannte Schwellen pro Kontext (Team 5, Aggregat 20)', () => {
+  assert.equal(TEAM_CELL_MIN_GAMES, 5)
+  assert.equal(CALIBRATION_LOW_SAMPLE_THRESHOLD, 20)
+  // computeTeamStats nutzt standardmässig TEAM_CELL_MIN_GAMES
+  const four = Array.from({ length: 4 }, () => homeRow(0.6, true))
+  const five = Array.from({ length: 5 }, () => homeRow(0.6, true))
+  assert.equal(computeTeamStats(four).A.home.lowSample, true)
+  assert.equal(computeTeamStats(five).A.home.lowSample, false)
+})
+
+test('BUG-04: auf 50.0% rundende Spiele zählen nicht in Accuracy/Favoriten-Quote', () => {
+  // row(0.4996) -> favoriteProbability 0.5004, rundet auf 50.0% -> pick'em
+  const rows = [row(0.7, true), row(0.3, false), row(0.4996, true), row(0.5, false)]
+  // 2 entschiedene Spiele, beide korrekt -> Accuracy 1.0 (die beiden ~50%-Spiele ausgeschlossen)
   assert.equal(computeAccuracy(rows), 1)
   assert.equal(computeFavoriteWinRate(rows), 1)
   assert.equal(countPickEm(rows), 2)
+  // 0.5033 rundet auf 50.3% -> KEIN pick'em (bleibt gewertet)
+  assert.equal(countPickEm([row(0.5033, true)]), 0)
   // nur 50%-Spiele -> keine definierte Favoriten-Quote
   assert.equal(computeAccuracy([row(0.5, true), row(0.5, false)]), null)
 })
@@ -110,7 +124,7 @@ test('performance UI uses distinct labels for ECE, aggregate bias, and snapshot 
 
   assert.match(page, /<th className="num">ECE<\/th><th className="num">Aggregierter Bias<\/th>/)
   assert.match(page, /Performance nach Snapshot-Version/)
-  assert.match(page, /Bins mit weniger als 20 Spielen/)
+  assert.match(page, /Bins mit weniger als \{CALIBRATION_LOW_SAMPLE_THRESHOLD\} Spielen/)
 })
 
 test('BUG-03: Segment-Label "Enges Spiel" nennt den realen Bereich 50–55% (nicht 45–55%)', () => {
