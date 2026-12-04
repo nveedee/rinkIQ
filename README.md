@@ -7,7 +7,8 @@ Spieler-/Torhüter-Ranglisten, Fan Analytics, ein Live-Spiel-Subsystem mit
 Win-Probability-Verlauf sowie eine Model-Performance-/Backtesting-Auswertung.
 
 **Die Spiel-, Tabellen- und Spielerdaten werden automatisch synchronisiert**
-(öffentliche APIs von `nationalleague.ch` und der SIHF) – es gibt **keine
+(öffentliche API von `nationalleague.ch`; die SIHF-Quelle ist **optional** und
+derzeit gesperrt – siehe „SIHF ist optional" unten) – es gibt **keine
 manuelle Spielerfassung** mehr. Manuell bleibt nur die Kaderpflege (Teams/
 Spieler-CRUD).
 
@@ -213,23 +214,47 @@ synchronisiert er automatisch im Hintergrund:
 
 - **NL-API-Sync** (Spiele/Tabelle/Spieler, `nationalleague.ch`): einmal sofort
   beim Start, danach alle **30 Minuten** (die API selbst cacht 10 Minuten –
-  30 Minuten respektiert das mit Puffer).
-- **SIHF-Sync** (Live-Boxscores für bereits terminierte Spiele): alle **5
-  Minuten**.
+  30 Minuten respektiert das mit Puffer). Dazu der **NL-Game-Detail-Sync**
+  (Boxscore: SOG, Eiszeit, Paraden, Schussdaten/xG).
+- **SIHF-Sync** (Live-Boxscores): **standardmässig AUS**. `data.sihf.ch` sperrt
+  den öffentlichen Zugang seit Ende 2026 mit HTTP 403. Statt blind ins 403 zu
+  laufen, macht der Server **einmal täglich einen einzelnen Test-Request**: bei
+  HTTP 200 wird der SIHF-Sync automatisch (alle **5 Minuten**) reaktiviert, bei
+  403 wird weiter gewartet. Status: `/admin/system`.
 
-Beide sind standardmässig **aktiv** und brauchen keine Konfiguration. Falls du
-einen davon (z. B. für einen kurzen lokalen Test) abschalten willst, setze vor
-dem Start eine Umgebungsvariable:
+Der NL-Sync ist standardmässig **aktiv** und braucht keine Konfiguration. Falls
+du den NL-Sync (z. B. für einen kurzen lokalen Test) abschalten oder den
+SIHF-Sync erzwingen willst, setze vor dem Start eine Umgebungsvariable:
 
 ```bash
 # PowerShell
 $env:NL_AUTO_SYNC = "0"       # NL-API-Sync-Intervall aus
-$env:SIHF_AUTO_SYNC = "0"     # SIHF-Sync-Intervall aus
+$env:SIHF_AUTO_SYNC = "1"     # SIHF-Sync erzwingen (ohne täglichen Probe)
 npm run serve
 ```
 
 (`NL_SYNC_INTERVAL_MIN` bzw. `SIHF_SYNC_INTERVAL_MIN` überschreiben bei Bedarf
-das jeweilige Intervall in Minuten.)
+das jeweilige Intervall in Minuten; `SIHF_PROBE_INTERVAL_HOURS` das Probe-
+Intervall, Default 24.)
+
+### SIHF ist optional
+
+Die App läuft **vollständig ohne SIHF** – alle Kern- und die meisten
+Detaildaten liefert die NL-API:
+
+- **Vorhanden ohne SIHF:** Spielplan, Resultate, Tabelle, ELO/Power/Playoff-
+  Odds, Spieler-Tore/Assists/Punkte, **SOG, Feldspieler-Eiszeit (TOI),
+  Paraden/SV%/GAA** sowie die abgeleitete **Torhüter-Sieg/Niederlage-Bilanz**
+  (aus dem Spielausgang, bei eindeutigem Torhütereinsatz – siehe
+  `nlGameDetailSync.js`).
+- **Nur mit SIHF (fehlt ohne):** die **Torhüter-Eiszeit** (die NL-API liefert
+  sie nicht), die **Replay-/Timeline-Ansicht** (Perioden-für-Perioden-Verlauf,
+  Live-Boxscore-Nachstellung) und SIHF-spezifische Team-/Perioden-Statistiken.
+  Bei einem **Torhüterwechsel** im Spiel bleibt die W/L-Bilanz offen (NICHT
+  geraten), während SIHF sie in solchen Fällen ebenfalls offen lässt.
+
+Spalten, die (noch) nur aus dem SIHF-Boxscore kämen, sind auf `/players` als
+*unvollständig* markiert und zeigen die Abdeckung (X/Y Spiele).
 
 ---
 
