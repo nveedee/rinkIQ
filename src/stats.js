@@ -168,16 +168,24 @@ export function computePlayerStats(players, games) {
     for (const s of g.playerStats || []) {
       const r = box[s.playerId]
       if (!r) continue
+      // Kanonische SIHF-Boxscore-Felder haben Vorrang; fehlen sie (107/180
+      // Spiele hatten nur NL-API-Detailfelder, siehe BUG-01), greifen die
+      // NL-Felder als Fallback, damit SOG und die Torhüter-Paraden/GAA/SV%
+      // nicht fälschlich 0 sind. `??` nur bei fehlendem Wert - ein echtes 0
+      // bleibt erhalten. TOI fehlt auch in den NL-Feldern (toiSecNl=0) und
+      // bleibt daher lückenhaft (Plan A / Boxscore-Resync schliesst das).
+      const svs = num(s.saves ?? s.savesNl)
+      const ga = num(s.goalsAgainst ?? s.goalsAgainstNl)
       r.gp++
       r.goals += num(s.goals)
       r.assists += num(s.assists)
       r.plusMinus += num(s.plusMinus)
       r.pim += num(s.pim)
-      r.sog += num(s.sog)
-      r.toiSec += num(s.toiSec)
-      r.goalsAgainst += num(s.goalsAgainst)
-      r.saves += num(s.saves)
-      r.shotsAgainst += num(s.saves) + num(s.goalsAgainst)
+      r.sog += num(s.sog ?? s.shotsOnGoalNl)
+      r.toiSec += num(s.toiSec ?? s.toiSecNl)
+      r.goalsAgainst += ga
+      r.saves += svs
+      r.shotsAgainst += svs + ga
       if (s.decision === 'W') r.wins++
       if (s.decision === 'L') r.losses++
       if (s.shutout) r.shutouts++

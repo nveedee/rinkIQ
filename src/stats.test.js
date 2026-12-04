@@ -9,7 +9,34 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fmtSec, fmtPct, fmtNum, fmtChf, plusMinusStr, computeBoxscoreCoverage, rankStandings, buildHeadToHeadPointsMap, computeStandings } from './stats.js'
+import { fmtSec, fmtPct, fmtNum, fmtChf, plusMinusStr, computeBoxscoreCoverage, rankStandings, buildHeadToHeadPointsMap, computeStandings, computePlayerStats } from './stats.js'
+
+test('BUG-01 (Plan B): computePlayerStats fällt für SOG und Torhüter-Werte auf NL-Felder zurück', () => {
+  const skater = { id: 's1', position: 'F' } // kein apiStats -> box-Quelle
+  const goalie = { id: 'g1', position: 'G' }
+  const games = [{
+    status: 'final', homeTeamId: 'H', awayTeamId: 'A', homeGoals: 2, awayGoals: 3, decision: 'REG',
+    playerStats: [
+      { playerId: 's1', goals: 1, assists: 0, shotsOnGoalNl: 4 }, // nur NL-SOG, kein kanonisches sog
+      { playerId: 'g1', savesNl: 28, goalsAgainstNl: 3 },          // nur NL-Goalie-Felder
+    ],
+  }]
+  const res = computePlayerStats([skater, goalie], games)
+  const s = res.find((r) => r.player.id === 's1')
+  const g = res.find((r) => r.player.id === 'g1')
+  assert.equal(s.sog, 4)                               // aus shotsOnGoalNl
+  assert.equal(g.saves, 28)                            // aus savesNl
+  assert.equal(g.goalsAgainst, 3)                      // aus goalsAgainstNl
+  assert.equal(g.shotsAgainst, 31)                     // saves + GA
+  assert.ok(Math.abs(g.savePct - 28 / 31) < 1e-9)
+
+  // Kanonische Felder haben weiterhin Vorrang (NL nur als Fallback).
+  const canon = computePlayerStats([skater], [{
+    status: 'final', homeTeamId: 'H', awayTeamId: 'A', homeGoals: 1, awayGoals: 0, decision: 'REG',
+    playerStats: [{ playerId: 's1', sog: 7, shotsOnGoalNl: 99 }],
+  }])
+  assert.equal(canon[0].sog, 7)
+})
 
 test('BUG-12: zyklischer Dreiervergleich wird transitiv per Mini-Tabelle gelöst (reihenfolge-unabhängig)', () => {
   // A schlägt B, B schlägt C, C schlägt A (je 3:0, Regulation) -> paarweiser
