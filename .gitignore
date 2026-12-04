@@ -22,3 +22,8 @@ server/data/historical/
 backups/
 # Versehentliches, leeres Artefakt (z.B. durch fehlgeleitete Ausgabe)
 /vite
+
+# Claude Code: geteilte Projektkonfiguration (.claude/settings.json) und Skills
+# werden versioniert; lokale/persönliche Overrides und Laufzeit-Locks nicht.
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
