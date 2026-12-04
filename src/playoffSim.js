@@ -126,7 +126,12 @@ function computeSogAllowedStats(teamId, games, players) {
     let gameShotsAgainst = 0
     for (const s of g.playerStats || []) {
       if (goalieIds.has(s.playerId)) {
-        gameShotsAgainst += (Number(s.saves) || 0) + (Number(s.goalsAgainst) || 0)
+        // Kanonische SIHF-Felder haben Vorrang; fehlen sie (SIHF 403 -> nur
+        // NL-Detail-Boxscore vorhanden), greifen die NL-Felder als Fallback,
+        // damit auch NL-only-Spiele zur SOG-Allowed-Grösse beitragen. Auf den
+        // Überlappungsspielen stimmen beide Quellen praktisch exakt überein
+        // (Plausibilitätscheck 2026-12-04). `??` nur bei fehlendem Wert.
+        gameShotsAgainst += (Number(s.saves ?? s.savesNl) || 0) + (Number(s.goalsAgainst ?? s.goalsAgainstNl) || 0)
       }
     }
     if (gameShotsAgainst > 0) {

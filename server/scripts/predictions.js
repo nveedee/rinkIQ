@@ -47,7 +47,11 @@ const BASE_MODEL_VERSION = 'preseason-elo-25pct+sog-mc10k-v1'
 function buildModelVersion(priorSource, restDaysApplied) {
   const priorSuffix = priorSource === 'marketValue' ? '+mvprior' : ''
   const restSuffix = restDaysApplied ? '+b2b' : ''
-  return BASE_MODEL_VERSION + priorSuffix + restSuffix
+  // +sognl: SOG-Allowed nutzt jetzt den NL-Feld-Fallback (kanonisch ?? NL),
+  // wodurch deutlich mehr Spiele zur Grösse beitragen (73 -> 178/184) und sich
+  // die Wahrscheinlichkeiten leicht ändern -> neue Modellversion (snapshot-
+  // safety). Alte Snapshots bleiben mit ihrer Version unverändert.
+  return BASE_MODEL_VERSION + priorSuffix + restSuffix + '+sognl'
 }
 
 const SIMULATION_RUNS = 10000

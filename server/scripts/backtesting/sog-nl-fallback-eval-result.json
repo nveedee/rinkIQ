@@ -1,0 +1,45 @@
+{
+  "generatedAt": "2026-12-04T22:54:26.101Z",
+  "note": "SOG-Allowed Daten-Reparatur (kanonisch ?? NL). Historisch per Konstruktion identisch (Archiv ohne NL-Felder).",
+  "sogAllowedCoverage": {
+    "total": 184,
+    "canonical": 73,
+    "fallback": 178
+  },
+  "historical": {
+    "n": 2620,
+    "brier": 0.2317,
+    "logLoss": 0.6555,
+    "ece": 0.0245,
+    "accuracy": 0.6142,
+    "bias": -0.0147,
+    "deltaVsBaseline": 0,
+    "identical": true
+  },
+  "current": {
+    "baseline": {
+      "n": 184,
+      "brier": 0.2199,
+      "logLoss": 0.6309,
+      "ece": 0.0529,
+      "accuracy": 0.6667,
+      "bias": -0.0056
+    },
+    "fallback": {
+      "n": 184,
+      "brier": 0.2196,
+      "logLoss": 0.6302,
+      "ece": 0.0623,
+      "accuracy": 0.6739,
+      "bias": -0.0074
+    },
+    "brierDelta": -0.00032,
+    "ci95": [
+      -0.00445,
+      0.00378
+    ],
+    "pctFallbackBetter": 0.531,
+    "n": 184
+  },
+  "acceptanceCriterion": "historisch Δ=0 UND 2026/27 nicht signifikant schlechter (CI-Obergrenze darf > 0 sein, aber Punkt-Δ bzeigt die Richtung)"
+}

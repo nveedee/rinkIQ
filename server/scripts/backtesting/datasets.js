@@ -25,8 +25,8 @@ export function buildHistoricalDataset() {
   }
 }
 
-export function buildCurrentDataset() {
-  const { games, teams, players, settings } = loadCurrentSeasonGames()
+export function buildCurrentDataset({ sogNlFallback = false } = {}) {
+  const { games, teams, players, settings } = loadCurrentSeasonGames({ sogNlFallback })
   const { initialRatings, priorSource } = resolveCurrentSeasonPrior(teams, players, settings)
   return {
     label: CURRENT_SEASON,

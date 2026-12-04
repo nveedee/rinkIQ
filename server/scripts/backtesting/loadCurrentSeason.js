@@ -37,10 +37,15 @@ function num(v) {
 
 // Summe zugelassener Schüsse eines Teams in einem Spiel = (saves+goalsAgainst)
 // über alle Torhüter-Einträge dieses Teams (Torhüter = players[].position 'G').
-function sumGoalieShotsAgainst(game, goalieIdsOfTeam) {
+function sumGoalieShotsAgainst(game, goalieIdsOfTeam, sogNlFallback = false) {
   let s = 0
   for (const st of game.playerStats || []) {
-    if (goalieIdsOfTeam.has(st.playerId)) s += num(st.saves) + num(st.goalsAgainst)
+    if (!goalieIdsOfTeam.has(st.playerId)) continue
+    // sogNlFallback spiegelt die Produktions-Reparatur (src/playoffSim.js::
+    // computeSogAllowedStats): kanonisch zuerst, NL-Felder als Fallback.
+    const saves = sogNlFallback ? (st.saves ?? st.savesNl) : st.saves
+    const ga = sogNlFallback ? (st.goalsAgainst ?? st.goalsAgainstNl) : st.goalsAgainst
+    s += num(saves) + num(ga)
   }
   return s
 }
@@ -63,7 +68,7 @@ function goaliesOfTeam(game, goalieIdsOfTeam) {
 // loadHistoricalGames() (finals only, chronologisch) plus die zusätzlichen
 // Kontext-Objekte, die der Motor für den produktiven Prior braucht
 // (teams/players/settings + die Start-ELO-Prior-Optionen).
-export function loadCurrentSeasonGames() {
+export function loadCurrentSeasonGames({ sogNlFallback = false } = {}) {
   const db = JSON.parse(fs.readFileSync(DB_PATH, 'utf8'))
   const teams = db.teams || []
   const players = db.players || []
@@ -90,8 +95,8 @@ export function loadCurrentSeasonGames() {
       homeGoals: g.homeGoals,
       awayGoals: g.awayGoals,
       decision: g.decision, // REG | OT | SO
-      sogAllowedHome: sumGoalieShotsAgainst(g, goalieIdsByTeam.get(g.homeTeamId) || new Set()),
-      sogAllowedAway: sumGoalieShotsAgainst(g, goalieIdsByTeam.get(g.awayTeamId) || new Set()),
+      sogAllowedHome: sumGoalieShotsAgainst(g, goalieIdsByTeam.get(g.homeTeamId) || new Set(), sogNlFallback),
+      sogAllowedAway: sumGoalieShotsAgainst(g, goalieIdsByTeam.get(g.awayTeamId) || new Set(), sogNlFallback),
       goaliesHome: goaliesOfTeam(g, goalieIdsByTeam.get(g.homeTeamId) || new Set()),
       goaliesAway: goaliesOfTeam(g, goalieIdsByTeam.get(g.awayTeamId) || new Set()),
     })

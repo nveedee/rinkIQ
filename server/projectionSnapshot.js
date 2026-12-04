@@ -31,7 +31,10 @@ const PRESEASON_PATH = path.join(__dirname, '..', 'public', 'preseason-elo.json'
 //  - 2: kumulative Saison-Tordifferenz im Seeding (BUG-11)
 //  - 3: Tiebreaker nach SIHF Art. 71 (Mini-Tabelle direkter Vergleich, kein
 //       "Anzahl Siege"-Kriterium mehr) im Seeding (BUG-12)
-export const PROJECTION_VERSION = 3
+//  - 4: SOG-Allowed nutzt NL-Feld-Fallback (kanonisch ?? NL) -> mehr Spiele
+//       tragen zur Grösse bei (73 -> 178/184), ELO-Adjustierung im Seeding
+//       ändert sich leicht (Daten-Reparatur, eval-bestätigt)
+export const PROJECTION_VERSION = 4
 
 // Identische Formel wie src/preseasonElo.js::computePreseasonRatings (dort an
 // einen React-Hook gekoppelt - hier bewusst repliziert, um `react` nicht in
