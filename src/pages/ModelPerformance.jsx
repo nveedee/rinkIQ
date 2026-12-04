@@ -14,16 +14,21 @@
 // vermischt oder neu berechnet, nur als fixer Zahlenblock zitiert.
 // ---------------------------------------------------------------------------
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useData } from '../DataContext.jsx'
 import { TeamBadge } from '../components/ui.jsx'
 import {
   joinPredictionsWithResults, computeAccuracy, computeBrierScore, computeLogLoss,
   computeCalibration, computeFavoriteWinRate, computeUpsetRate, computeCheckpoints,
-  computeCumulativeSeries, computeMAE, computeAggregateBias, computeOtSoBreakdown,
+  computeCumulativeSeries, computeMAE, computeAggregateBias, computeGoalsEvaluation, computeOtSoBreakdown,
   computeCalibrationBins10, computeECE, computeRollingSeries, computeSegments,
   computeTeamStats, computeBiggestMisses, computeDrift, computeModelVersionBreakdown,
+  computeBrierSkillScore,
 } from '../predictionMetrics.js'
+
+// Favorit unter dieser Schwelle gilt als "Toss-up" (quasi offenes Spiel) statt
+// als klare Favoritenprognose.
+const TOSSUP_THRESHOLD = 0.55
 
 // Statische Referenzwerte aus dem bereits validierten historischen
 // Walk-Forward-Backtest (server/scripts/backtest-preseason-h2h-result.json,
@@ -43,20 +48,36 @@ function fmtPp(v) { return v == null ? '–' : (v >= 0 ? '+' : '') + (v * 100).t
 function fmtScore(v) { return v == null ? '–' : v.toFixed(4) }
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('de-CH') : '–' }
 function fmtN(n) { return n == null ? '–' : n.toLocaleString('de-CH') }
+function fmt2(v) { return v == null ? '–' : v.toFixed(2) }
+function fmtSigned2(v) { return v == null ? '–' : (v >= 0 ? '+' : '') + v.toFixed(2) }
 
 export default function ModelPerformance() {
   const { data } = useData()
+  // Live vs. rekonstruiert: rekonstruierte Snapshots (prediction.reconstructed)
+  // wurden nachträglich walk-forward neu gebaut, nicht live vor dem Bully
+  // eingefroren. Filter, um beide getrennt zu betrachten (Default: alle).
+  const [snapshotFilter, setSnapshotFilter] = useState('all')
 
-  const rows = useMemo(
+  const allRows = useMemo(
     () => joinPredictionsWithResults(data?.predictions || [], data?.games || []),
     [data]
   )
+  const liveCount = useMemo(() => allRows.filter((r) => !r.prediction.reconstructed).length, [allRows])
+  const reconCount = allRows.length - liveCount
+
+  const rows = useMemo(() => {
+    if (snapshotFilter === 'live') return allRows.filter((r) => !r.prediction.reconstructed)
+    if (snapshotFilter === 'reconstructed') return allRows.filter((r) => r.prediction.reconstructed)
+    return allRows
+  }, [allRows, snapshotFilter])
 
   const accuracy = useMemo(() => computeAccuracy(rows), [rows])
   const brier = useMemo(() => computeBrierScore(rows), [rows])
   const logLoss = useMemo(() => computeLogLoss(rows), [rows])
   const mae = useMemo(() => computeMAE(rows), [rows])
   const bias = useMemo(() => computeAggregateBias(rows), [rows])
+  const bss = useMemo(() => computeBrierSkillScore(rows), [rows])
+  const goals = useMemo(() => computeGoalsEvaluation(rows), [rows])
   const otSo = useMemo(() => computeOtSoBreakdown(rows), [rows])
   const calibration = useMemo(() => computeCalibration(rows), [rows])
   const calibrationBins = useMemo(() => computeCalibrationBins10(rows), [rows])
@@ -106,6 +127,31 @@ export default function ModelPerformance() {
 
       <div className="section-label">2026/27 Real-Season Performance</div>
 
+      {/* Filter: live vs. rekonstruierte Snapshots getrennt auswertbar. */}
+      <div className="row mb" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span className="muted" style={{ fontSize: 12 }}>Snapshots:</span>
+        {[
+          { id: 'all', label: `Alle (${allRows.length})` },
+          { id: 'live', label: `Live (${liveCount})` },
+          { id: 'reconstructed', label: `Rekonstruiert (${reconCount})` },
+        ].map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`chip${snapshotFilter === opt.id ? ' active' : ''}`}
+            aria-pressed={snapshotFilter === opt.id}
+            onClick={() => setSnapshotFilter(opt.id)}
+            style={{ cursor: 'pointer', border: snapshotFilter === opt.id ? '1px solid var(--accent)' : '1px solid var(--border)', background: snapshotFilter === opt.id ? 'var(--accent-soft, var(--border))' : 'transparent' }}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      <div className="muted mb" style={{ fontSize: 11.5 }}>
+        Rekonstruierte Snapshots wurden nachträglich walk-forward neu gebaut (nicht live vor dem Bully eingefroren);
+        der Leak-Check 2026-12-04 fand kein Ergebnis-Leck, der Live/Rekonstruiert-Split ist aber auch ein Früh-/Spätsaison-Split.
+      </div>
+
       <div className="stat-strip">
         <div className="stat"><strong>{predictedCount}</strong><span>Prognostizierte Spiele</span></div>
         <div className="stat"><strong>{rows.length}</strong><span>Abgeschlossene Spiele mit Prediction</span></div>
@@ -154,11 +200,70 @@ export default function ModelPerformance() {
             <div className="tile"><div className="label">Ø vorhergesagt (Heim)</div><div className="value mono">{fmtPct(bias?.avgPredicted)}</div></div>
             <div className="tile"><div className="label">Tatsächliche Heimsiegrate</div><div className="value mono">{fmtPct(bias?.actualRate)}</div></div>
           </div>
+          {/* Brier Skill Score gegen die laufende Heimquote (KPI) */}
+          {bss && (
+            <div className="tiles mb" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+              <div className="tile">
+                <div className="label">Brier Skill Score (vs. laufende Heimquote)</div>
+                <div className="value mono" style={{ color: bss.bss == null ? 'inherit' : bss.bss > 0 ? 'var(--good, inherit)' : 'var(--warn)' }}>
+                  {bss.bss == null ? '–' : (bss.bss >= 0 ? '+' : '') + bss.bss.toFixed(3)}
+                </div>
+              </div>
+              <div className="tile">
+                <div className="label">Referenz-Brier (laufende Heimquote)</div>
+                <div className="value mono">{fmtScore(bss.baselineBrier)}</div>
+              </div>
+            </div>
+          )}
           {bias && (
             <div className="muted mb" style={{ fontSize: 12 }}>
               Aggregierter Bias (Ø vorhergesagt − tatsächlich): <strong style={{ color: Math.abs(bias.diff) > 0.05 ? 'var(--warn)' : 'inherit' }}>{fmtPp(bias.diff)}</strong>
-              {' '}· Wichtig: Brier Score und Log Loss sind aussagekräftiger als reine Accuracy - ein 51%- und ein 90%-Tipp dürfen nicht gleich bewertet werden.
+              {' '}· Brier Skill Score &gt; 0 = besser als „immer die bislang beobachtete Heimsiegquote tippen" (naive Referenz, walk-forward).
+              {' '}Wichtig: Brier Score und Log Loss sind aussagekräftiger als reine Accuracy - ein 51%- und ein 90%-Tipp dürfen nicht gleich bewertet werden.
             </div>
+          )}
+
+          {/* Tor-/Endstand-Prognose (erwartete vs. reale Tore) */}
+          {goals && (
+            <>
+              <div className="section-label">Tor-Prognose (erwartete vs. reale Tore)</div>
+              <div className="tiles mb" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                <div className="tile"><div className="label">MAE pro Team-Tor</div><div className="value mono">{fmt2(goals.maePerTeam)}</div></div>
+                <div className="tile"><div className="label">MAE Gesamttore/Spiel</div><div className="value mono">{fmt2(goals.maeTotal)}</div></div>
+                <div className="tile"><div className="label">Ø erwartete Gesamttore</div><div className="value mono">{fmt2(goals.avgPredictedTotal)}</div></div>
+                <div className="tile"><div className="label">Ø reale Gesamttore</div><div className="value mono">{fmt2(goals.avgActualTotal)}</div></div>
+              </div>
+              <div className="tiles mb" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                <div className="tile"><div className="label">Richtige Tendenz</div><div className="value mono">{fmtPct(goals.tendencyRate)}</div></div>
+                <div className="tile"><div className="label">Gesamttore ±1</div><div className="value mono">{fmtPct(goals.totalWithin1Rate)}</div></div>
+                <div className="tile"><div className="label">Exakter Endstand*</div><div className="value mono">{fmtPct(goals.exactScoreRate)}</div></div>
+                <div className="tile">
+                  <div className="label">Bias Gesamttore</div>
+                  <div className="value mono" style={{ color: Math.abs(goals.biasTotal) > 0.25 ? 'var(--warn)' : 'inherit' }}>{fmtSigned2(goals.biasTotal)}</div>
+                </div>
+              </div>
+              <div className="card mb">
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th className="left">Seite</th><th className="num">MAE Tore</th><th className="num">Bias (erw. − real)</th></tr></thead>
+                    <tbody>
+                      <tr><td className="left">Heim</td><td className="num">{fmt2(goals.maeHome)}</td><td className="num">{fmtSigned2(goals.biasHome)}</td></tr>
+                      <tr><td className="left">Auswärts</td><td className="num">{fmt2(goals.maeAway)}</td><td className="num">{fmtSigned2(goals.biasAway)}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="muted mb" style={{ fontSize: 12 }}>
+                Erwartete Tore = Ø aus der eingefrorenen 10k-Simulation je Spiel, gegen den realen Endstand ausgewertet (n={goals.n}).
+                Eishockey-Tore sind nahezu Poisson-verteilt: Bei ~3 Toren/Team liegt die unvermeidbare mittlere Abweichung schon bei ~1.3 Toren -
+                ein MAE in dieser Grössenordnung ist also nahe am Rauschboden, nicht am Modellfehler. Negativer Bias = Modell unterschätzt die Tore.
+                {' '}*Exakter Endstand: gerundeter Erwartungswert = realer Endstand - konservativer Näherungswert (nicht der wahrscheinlichste
+                Einzel-Endstand aus der Scoreline-Matrix, der die rohen Einzelläufe bräuchte).
+                {' '}Einordnung: Die Tor-Erwartung ist fix auf 2620 historische Spiele (9 Saisons ohne Corona, Total 5.58) kalibriert; die
+                laufende Saison liegt über diesem Bereich - ein leicht negativer Total-/Auswärts-Bias ist daher erwartbare Saisonvarianz,
+                keine Fehlkalibrierung.
+              </div>
+            </>
           )}
 
           {/* OT/SO separat */}
@@ -292,7 +397,11 @@ export default function ModelPerformance() {
                 </tbody>
               </table>
             </div>
-            <div className="muted card-pad" style={{ fontSize: 11, paddingTop: 0 }}>„gering" = weniger als 5 Spiele, Aussagekraft entsprechend eingeschränkt.</div>
+            <div className="muted card-pad" style={{ fontSize: 11, paddingTop: 0 }}>
+              „gering" = weniger als 5 Spiele, Aussagekraft entsprechend eingeschränkt. „tats."-Spalte zeigt die beobachtete Siegquote ± Standardfehler
+              (√(p(1−p)/n)) als grobes Aussagekraftsmass. ⚠︎ = Prognose−Ist &gt; 2 SE in dieser Zelle - ein einzelner, NICHT multiple-comparison-korrigierter
+              Hinweis; bei vielen Zellen sind solche Ausreisser erwartbar (vgl. Health-Report: nach Holm-Korrektur keine Team-Zelle signifikant).
+            </div>
           </div>
 
           {/* 9. Grösste Fehler */}
@@ -367,7 +476,11 @@ export default function ModelPerformance() {
                       <tr key={r.prediction.gameId}>
                         <td className="left" style={{ fontSize: 12.5 }}>{fmtDate(r.game.date)}</td>
                         <td className="left">{h?.short} – {a?.short}</td>
-                        <td className="left">{favTeam?.short} favorisiert</td>
+                        <td className="left">
+                          {r.favoriteProbability < TOSSUP_THRESHOLD
+                            ? <span className="muted">Toss-up</span>
+                            : `${favTeam?.short} favorisiert`}
+                        </td>
                         <td className="num">{fmtPct(r.favoriteProbability)}</td>
                         <td className="left">
                           {winTeam?.short} gewinnt {r.game.decision !== 'REG' && <span className="chip" style={{ marginLeft: 4 }}>{r.game.decision}</span>}
@@ -435,7 +548,11 @@ function TeamSplitCells({ s }) {
       <td className="num">{fmtPct(s.accuracy)}</td>
       <td className="num">{fmtScore(s.brier)}</td>
       <td className="num">{fmtPct(s.avgPredicted)}</td>
-      <td className="num">{fmtPct(s.actualRate)}</td>
+      <td className="num" style={s.notable ? { color: 'var(--warn)', fontWeight: 700 } : undefined}>
+        {fmtPct(s.actualRate)}
+        {s.se != null && <span className="muted" style={{ marginLeft: 4, fontSize: 10 }}>±{(s.se * 100).toFixed(0)}pp</span>}
+        {s.notable && <span title="Prognose − Ist > 2 Standardfehler (einzelner, nicht multiple-comparison-korrigierter Hinweis)" style={{ marginLeft: 3 }}>⚠︎</span>}
+      </td>
     </>
   )
 }

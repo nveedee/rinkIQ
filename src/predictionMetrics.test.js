@@ -7,7 +7,18 @@ import {
   computeCalibrationBins10,
   computeDrift,
   computeModelVersionBreakdown,
+  computeGoalsEvaluation,
+  computeBrierSkillScore,
+  computeTeamStats,
 } from './predictionMetrics.js'
+
+function homeRow(p, homeWon) {
+  return { homeWon, prediction: { homeWinProbability: p, awayWinProbability: 1 - p }, game: { homeTeamId: 'A', awayTeamId: 'B', decision: 'REG' } }
+}
+
+function goalRow(eh, ea, ah, aa) {
+  return { prediction: { expectedHomeGoals: eh, expectedAwayGoals: ea }, game: { homeGoals: ah, awayGoals: aa } }
+}
 
 function row(p, homeWon, modelVersion = 'v1') {
   return {
@@ -42,6 +53,33 @@ test('drift reports ECE and signed aggregate bias as distinct metrics', () => {
   assert.equal('calibrationError' in drift.first, false)
 })
 
+test('goals evaluation computes MAE, bias and scoreline rates from stored expected goals', () => {
+  // Spiel 1: erw. 3.0:2.0, real 3:2  -> MAE 0, exakt getroffen, Tendenz Heim richtig
+  // Spiel 2: erw. 2.4:2.6, real 1:4  -> |2.4-1|=1.4 / |2.6-4|=1.4, Tendenz Auswärts richtig
+  const rows = [goalRow(3.0, 2.0, 3, 2), goalRow(2.4, 2.6, 1, 4)]
+  const g = computeGoalsEvaluation(rows)
+
+  assert.equal(g.n, 2)
+  assert.equal(g.maeHome, (0 + 1.4) / 2)
+  assert.equal(g.maeAway, (0 + 1.4) / 2)
+  assert.equal(g.maePerTeam, (0 + 0 + 1.4 + 1.4) / 4)
+  // Gesamttore: Spiel1 |5-5|=0, Spiel2 |5-5|=0
+  assert.equal(g.maeTotal, 0)
+  assert.equal(g.biasTotal, 0)
+  assert.equal(g.avgPredictedTotal, 5)
+  assert.equal(g.avgActualTotal, 5)
+  assert.equal(g.exactScoreRate, 0.5)        // nur Spiel 1 exakt
+  assert.equal(g.totalWithin1Rate, 1)        // beide Gesamttore-Abweichung <= 1
+  assert.equal(g.tendencyRate, 1)            // beide Tendenzen richtig (Heim bzw. Auswärts)
+})
+
+test('goals evaluation skips snapshots without stored expected goals and returns null when none', () => {
+  assert.equal(computeGoalsEvaluation([]), null)
+  assert.equal(computeGoalsEvaluation([{ prediction: {}, game: { homeGoals: 2, awayGoals: 1 } }]), null)
+  const mixed = [goalRow(3, 2, 3, 2), { prediction: {}, game: { homeGoals: 1, awayGoals: 0 } }]
+  assert.equal(computeGoalsEvaluation(mixed).n, 1)
+})
+
 test('model-version breakdown preserves separate sample counts and scores', () => {
   const rows = [row(0.7, true, 'v1'), row(0.6, false, 'v1'), row(0.4, true, 'v2')]
   const breakdown = computeModelVersionBreakdown(rows)
@@ -59,4 +97,36 @@ test('performance UI uses distinct labels for ECE, aggregate bias, and snapshot 
   assert.match(page, /<th className="num">ECE<\/th><th className="num">Aggregierter Bias<\/th>/)
   assert.match(page, /Performance nach Snapshot-Version/)
   assert.match(page, /Bins mit weniger als 20 Spielen/)
+})
+
+test('computeBrierSkillScore: perfekte Prognosen -> BSS = 1', () => {
+  const rows = [homeRow(1, true), homeRow(0, false), homeRow(1, true)]
+  const r = computeBrierSkillScore(rows)
+  assert.equal(r.modelBrier, 0)
+  assert.ok(r.baselineBrier > 0)
+  assert.equal(r.bss, 1)
+})
+
+test('computeBrierSkillScore: invertiertes Modell -> BSS < 0, leer -> null', () => {
+  assert.equal(computeBrierSkillScore([]), null)
+  const rows = [homeRow(0, true), homeRow(1, false), homeRow(0, true)]
+  assert.ok(computeBrierSkillScore(rows).bss < 0)
+})
+
+test('computeTeamStats: Standardfehler und notable-Flag pro Zelle', () => {
+  // 6 Heimspiele Team A, Prognose 80% Heimsieg, aber nur 1/6 gewonnen.
+  const rows = [true, false, false, false, false, false].map((w) => homeRow(0.8, w))
+  const s = computeTeamStats(rows).A.home
+  assert.equal(s.n, 6)
+  assert.ok(Math.abs(s.actualRate - 1 / 6) < 1e-9)
+  const expectedSe = Math.sqrt((1 / 6) * (5 / 6) / 6)
+  assert.ok(Math.abs(s.se - expectedSe) < 1e-9)
+  assert.equal(s.notable, true) // |0.8 - 0.167| = 0.63 > 2*SE
+})
+
+test('computeTeamStats: kleine, gut kalibrierte Zelle ist nicht notable', () => {
+  const rows = [true, false].map((w) => homeRow(0.5, w)) // n=2 < minGames
+  const s = computeTeamStats(rows).A.home
+  assert.equal(s.lowSample, true)
+  assert.equal(s.notable, false)
 })

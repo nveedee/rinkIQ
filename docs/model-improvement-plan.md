@@ -32,13 +32,13 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
    - [x] d) **Adaptive Tor-Erwartung:** Nur als Variante hinter einem Flag testen. Die statische Kalibrierung ist eine bewusste Designentscheidung und bleibt Default, ausser die Variante ist auf beiden Datensätzen klar besser (CI ohne 0). Liga-Torniveau = Mix aus historisch (5.58) und laufender Saison, w = n_games/(n_games + k), k per Walk-Forward.
    - [x] e) **OT-Wahrscheinlichkeit:** P(OT) explizit aus der Simulation ausgeben und auswerten (Brier auf das OT-Ereignis). Siegwahrscheinlichkeiten in OT/SO Richtung 50% ziehen, falls das walk-forward besser abschneidet.
 - [x] **4. Ergebnis-Tabelle:** Baseline gegen jede Variante gegen die beste Kombination, historisch und 2026/27 getrennt, Bootstrap-CI (1000 Resamples, gepaart) für die Brier-Differenz. Eine Verbesserung gilt nur, wenn sie auf beiden Datensätzen besser ist.
-- [ ] **5. Neue Modellversion** mit der besten Kombination (z.B. `...+recal+kboost-v2`). Bestehende Snapshots NICHT überschreiben. Wenn keine Variante besteht: keine neue Version, nur dokumentieren.
-- [ ] **6. Shadow-Mode:** Die neue Version für alle kommenden Spiele parallel zur Produktivversion speichern. Im Model-Performance-Dashboard eine Sektion «Shadow-Vergleich» ergänzen: gleiche Spiele, beide Versionen, Brier-Differenz mit CI.
-- [ ] **7. Dashboard:**
-   - [ ] Spiele mit Favorit unter 55% als «Toss-up» statt «X favorisiert» anzeigen
-   - [ ] Brier Skill Score gegen die laufende Heimquote als KPI
-   - [ ] Team-Analyse: Standardfehler bzw. Aussagekraft pro Zelle
-   - [ ] Live vs. rekonstruiert getrennt ausweisen (bzw. Filter)
+- [x] **5. Neue Modellversion** — **ENTFÄLLT: keine Variante besser auf beiden Datensätzen** (Schritt 4). Keine neue Produktivversion, src/ unverändert. Nur dokumentiert.
+- [x] **6. Shadow-Mode** — **ENTFÄLLT (keine neue Version):** ohne neue Modellversion gibt es nichts parallel zu schatten.
+- [x] **7. Dashboard:**
+   - [x] Spiele mit Favorit unter 55% als «Toss-up» statt «X favorisiert» anzeigen
+   - [x] Brier Skill Score gegen die laufende Heimquote als KPI
+   - [x] Team-Analyse: Standardfehler bzw. Aussagekraft pro Zelle
+   - [x] Live vs. rekonstruiert getrennt ausweisen (bzw. Filter)
 
 ## Regeln
 - Kein Lookahead: Jede Prognose nutzt nur Daten mit Spieldatum < Prognosespiel.
@@ -104,4 +104,45 @@ Baseline-Brier: historical-core **0.2317**, 2026/27 **0.2199**. ΔBrier vs Basel
 - **Keine Variante ist robust besser** (kein CI schliesst 0 auf der besseren Seite auf beiden Datensätzen aus). Die einzigen CI, die 0 ausschliessen, zeigen eine **Verschlechterung** (teamHomeAdv historisch, combo 2026/27). recal treibt zudem die 2026/27-ECE auf 0.10 (überfittet die verrauschte Steigung 1.57).
 - **Entscheidung:** Baseline bleibt. Schritt 5 ⇒ **keine neue Produktivversion**, nur dokumentieren.
 - **Halt vor Schritt 5** (so vereinbart: Durchlaufen bis Varianten-Ergebnis). Schritte 5–7 (neue Version/Shadow/Dashboard) offen.
+
+### Schritt 5 – Neue Modellversion (2026-12-04) – ENTFÄLLT
+Keine Variante besteht das Beide-Datensätze-Kriterium (Schritt 4). Daher **keine neue Produktivversion**, kein neuer Versionsstring, **src/ unverändert** (snapshot-safety Regel 2: nur Änderungen, die Wahrscheinlichkeiten verändern, bekommen eine neue Version – hier bleibt alles beim Alten). Die Best-Versuch-Configs bleiben in `variantConfigs.js` für eine spätere Re-Evaluation mit mehr Spielen.
+
+### Schritt 6 – Shadow-Mode (2026-12-04) – ENTFÄLLT
+Ohne neue Modellversion gibt es nichts parallel zur Produktivversion zu speichern/vergleichen. Falls künftig eine Variante besteht: Shadow-Mode dann über `ensurePredictionSnapshots` (zweiter Versionsstring) + Dashboard-Sektion „Shadow-Vergleich" nachziehen.
+
+### Schritt 7 – Dashboard (2026-12-04) – UMGESETZT
+Vier Punkte in `src/pages/ModelPerformance.jsx` (+ Helfer in `src/predictionMetrics.js`, Tests in `src/predictionMetrics.test.js`):
+1. **Toss-up < 55%:** Favorit unter `TOSSUP_THRESHOLD=0.55` wird in der Spiel-für-Spiel-Tabelle als „Toss-up" statt „X favorisiert" gezeigt.
+2. **BSS-KPI:** `computeBrierSkillScore(rows)` (walk-forward laufende Heimquote als Referenz, Prior 0.5) als KPI-Kachel + Referenz-Brier. Zeigt +0.130 (Referenz 0.2535).
+3. **Team-Zellen-Aussagekraft:** `computeTeamStats` gibt je Zelle `se=√(p(1−p)/n)` und `notable` (|Prog−Ist|>2 SE, n≥5, unkorrigiert) zurück; „tats."-Spalte zeigt ±SE, ⚠︎-Markierung mit Holm-Hinweis. (Keine Zelle aktuell notable – konsistent mit Health-Report.)
+4. **Live/Rekonstruiert-Filter:** Chip-Filter (Alle/Live/Rekonstruiert) mit n, filtert alle 2026/27-Kennzahlen; Caveat-Hinweis (Leak-Check + Früh-/Spätsaison-Konfundierung). Live-Split reproduziert die Step-0-Zahlen (n=88, Brier 0.2120, Acc 64.8%).
+- **Verifiziert:** `npm run build` grün; Browser-Check aller vier Punkte inkl. Filter-Interaktion (keine Konsolenfehler ausser React-Router-v7-Future-Warnings); Tests predictionMetrics 10/10, variantEngine 8/8, test:backtest 11/11.
+- Hinweis: Diese Commits enthalten auch die bereits vorher uncommittete „Tor-Prognose"-Sektion (computeGoalsEvaluation) in denselben Dateien.
+
+## Gesamtzusammenfassung
+**Ausgangsfrage:** Modell anhand der ersten 180 Saisonspiele verbessern, leak-frei, ohne Snapshot-Änderung.
+
+**Ergebnis-Tabelle (ΔBrier vs. Baseline, Walk-Forward, paired Bootstrap 1000):**
+
+| Variante | hist-core Δ | 2026/27 Δ | übernommen? |
+|---|---|---|---|
+| Baseline (Produktion) | — (0.2317) | — (0.2199) | — |
+| 3a recal (λ=0.5, minN=60) | +0.0004 | +0.0004 | nein |
+| 3e otShrink (s=0.2) | +0.0001 | +0.0006 | nein |
+| 3d adaptive Tore (k=20) | −0.00002 | +0.0004 | nein |
+| 3b kBoost (N=15, f=1.5) | −0.0002 | +0.0005 | nein |
+| 3c teamHomeAdv (k=80) | +0.0011 (CI schliesst 0 aus → schlechter) | +0.0058 | nein |
+| Kombination kBoost+adaptive | −0.0002 | +0.0008 (CI schliesst 0 aus → schlechter) | nein |
+
+**Was übernommen wurde:** Keine Modelländerung. Begründung: Keine Variante senkt den Brier robust auf **beiden** Datensätzen (kein CI schliesst 0 auf der besseren Seite auf beiden aus); die einzigen signifikanten Effekte sind Verschlechterungen. Das deckt sich mit dem Health-Report (Modell gesund) und dem Design-Entscheid [[goal-calibration-static-by-design]]. Die Platt-Steigung 1.57 (CI [0.87, 2.35] enthält 1) ist noch Rauschen – recal verschlechtert die Kalibrierung sogar (2026/27-ECE 0.05→0.10).
+
+**Übernommen (Infrastruktur/Dashboard, keine Modelländerung):**
+- Leak-freier config-getriebener Walk-Forward-Evaluationsmotor für beide Datensätze (`variantEngine.js`, `evalVariants.js`, `tuneVariants.js`, `loadCurrentSeason.js`, `datasets.js`) + Tests.
+- Health-Report um den Leak-Check ergänzt; `model-health`-Skill: live/rekonstruiert künftig getrennt.
+- Dashboard Schritt 7 (Toss-up, BSS-KPI, Team-SE, Live/Rekonstruiert-Filter).
+
+**Gewählte Config-Werte:** keine (Baseline bleibt). Best-Versuch-Grid-Punkte dokumentiert in `variantConfigs.js` / Schritt 3-Log für eine spätere Re-Evaluation, sobald mehr Live-Spiele vorliegen (v.a. zur Steigung 1.57).
+
+**Offen / Empfehlung:** Nach weiteren ~30–50 Live-Spielen erneut `tuneVariants.js` laufen lassen; falls dann eine Variante robust besteht, Schritte 5–6 (neue Version + Shadow-Mode) nachziehen.
  

@@ -172,6 +172,83 @@ export function computeAggregateBias(rows) {
   return { avgPredicted, actualRate, diff: avgPredicted - actualRate }
 }
 
+// Tor-/Endstand-Auswertung: vergleicht die beim Snapshot eingefrorenen
+// erwarteten Tore (expectedHomeGoals/expectedAwayGoals, Ø aus der 10k-MC-Sim)
+// gegen den tatsächlichen Endstand (homeGoals/awayGoals). Rein aus den
+// gespeicherten Snapshot-Werten, keine Neu-Simulation (leak-frei wie der Rest
+// dieser Datei). Snapshots ohne gespeicherte Erwartungstore (ältere Snapshots)
+// werden sauber übersprungen; gibt null zurück, wenn keiner auswertbar ist.
+//
+// Hinweis zum "exakten Endstand": verglichen wird der GERUNDETE Erwartungswert
+// (Ø Tore), nicht der wahrscheinlichste Einzel-Endstand aus der Scoreline-
+// Matrix - letzterer bräuchte die rohen Einzelläufe, die der Snapshot bewusst
+// nicht speichert. Die Quote ist daher ein konservativer Näherungswert und
+// unterschätzt die bestmögliche Einzel-Tipp-Trefferquote eher.
+export function computeGoalsEvaluation(rows) {
+  const valid = (rows || []).filter((r) => {
+    const p = r.prediction
+    return Number.isFinite(p?.expectedHomeGoals) && Number.isFinite(p?.expectedAwayGoals)
+      && Number.isFinite(r.game?.homeGoals) && Number.isFinite(r.game?.awayGoals)
+  })
+  const n = valid.length
+  if (n === 0) return null
+  let sumAbsHome = 0, sumAbsAway = 0, sumAbsTotal = 0
+  let sumBiasHome = 0, sumBiasAway = 0
+  let predTotal = 0, actualTotal = 0
+  let exact = 0, totalWithin1 = 0, tendency = 0
+  for (const r of valid) {
+    const eh = r.prediction.expectedHomeGoals, ea = r.prediction.expectedAwayGoals
+    const ah = r.game.homeGoals, aa = r.game.awayGoals
+    sumAbsHome += Math.abs(eh - ah)
+    sumAbsAway += Math.abs(ea - aa)
+    sumAbsTotal += Math.abs((eh + ea) - (ah + aa))
+    sumBiasHome += eh - ah
+    sumBiasAway += ea - aa
+    predTotal += eh + ea
+    actualTotal += ah + aa
+    if (Math.round(eh) === ah && Math.round(ea) === aa) exact++
+    if (Math.abs((eh + ea) - (ah + aa)) <= 1) totalWithin1++
+    const pm = Math.sign(eh - ea), am = Math.sign(ah - aa)
+    if (pm !== 0 && pm === am) tendency++
+  }
+  return {
+    n,
+    maeHome: sumAbsHome / n,
+    maeAway: sumAbsAway / n,
+    maePerTeam: (sumAbsHome + sumAbsAway) / (2 * n),
+    maeTotal: sumAbsTotal / n,
+    biasHome: sumBiasHome / n,
+    biasAway: sumBiasAway / n,
+    biasTotal: (predTotal - actualTotal) / n,
+    avgPredictedTotal: predTotal / n,
+    avgActualTotal: actualTotal / n,
+    exactScoreRate: exact / n,
+    totalWithin1Rate: totalWithin1 / n,
+    tendencyRate: tendency / n,
+  }
+}
+
+// Brier Skill Score gegen eine einfache Referenzprognose: "immer die bis dahin
+// beobachtete laufende Heimsiegquote tippen" (walk-forward, Prior 0.5 vor dem
+// ersten Spiel - vor dem ersten Spiel ist keine Quote bekannt). BSS = 1 -
+// Brier(Modell)/Brier(Referenz): > 0 = besser als die naive Heimquoten-
+// Prognose, < 0 = schlechter, 0 = gleich gut. Setzt chronologisch sortierte
+// rows voraus (joinPredictionsWithResults liefert sie so).
+export function computeBrierSkillScore(rows) {
+  if (!rows || rows.length === 0) return null
+  let homeWins = 0, baselineSq = 0, modelSq = 0
+  for (let i = 0; i < rows.length; i++) {
+    const y = rows[i].homeWon ? 1 : 0
+    const base = i === 0 ? 0.5 : homeWins / i
+    baselineSq += (base - y) ** 2
+    modelSq += (rows[i].prediction.homeWinProbability - y) ** 2
+    homeWins += y
+  }
+  const baselineBrier = baselineSq / rows.length
+  const modelBrier = modelSq / rows.length
+  return { bss: baselineBrier > 0 ? 1 - modelBrier / baselineBrier : null, baselineBrier, modelBrier, n: rows.length }
+}
+
 function metricsForSubset(rows) {
   if (!rows || rows.length === 0) return null
   return {
@@ -319,7 +396,14 @@ export function computeTeamStats(rows, minGames = 5) {
     const brier = entries.reduce((s, e) => s + (e.p - (e.won ? 1 : 0)) ** 2, 0) / n
     const avgPredicted = entries.reduce((s, e) => s + e.p, 0) / n
     const actualRate = entries.reduce((s, e) => s + (e.won ? 1 : 0), 0) / n
-    return { n, accuracy: correct / n, brier, avgPredicted, actualRate, lowSample: n < minGames }
+    // Standardfehler der beobachteten Siegquote (Binomial): sqrt(p(1-p)/n) -
+    // ein grobes Mass für die Aussagekraft der Zelle. `notable` markiert Zellen,
+    // deren Prognose-Ist-Differenz grösser als 2 SE ist UND n >= minGames
+    // (einzelner, unkorrigierter Hinweis - KEIN multiple-comparison-korrigierter
+    // Signifikanztest; bei vielen Zellen sind Einzel-Ausreisser erwartbar).
+    const se = Math.sqrt(Math.max(actualRate * (1 - actualRate), 0) / n)
+    const notable = n >= minGames && se > 0 && Math.abs(avgPredicted - actualRate) > 2 * se
+    return { n, accuracy: correct / n, brier, avgPredicted, actualRate, se, notable, lowSample: n < minGames }
   }
   const out = {}
   for (const [teamId, v] of byTeam) out[teamId] = { home: summarize(v.home), away: summarize(v.away) }
