@@ -20,7 +20,7 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
    - Live und rekonstruiert getrennt auswerten (n, Brier, LogLoss, ECE, Accuracy, Bootstrap-CI der Differenz).
    - Ergebnis im Health-Report ergänzen. Im `model-health`-Skill festhalten, dass live und rekonstruiert künftig immer getrennt ausgewiesen werden.
    - Falls ein Leak gefunden wird: STOPP, mir berichten, nichts weiter ändern.
-- [ ] **1. Repo erkunden:** Modellpipeline (ELO, Pre-Season-ELO, SOG-Allowed, MC-10k-Simulation, mvprior, b2b), Snapshot-/Versionslogik, server/scripts/backtest-*. Fasse kurz zusammen, wo was liegt, bevor du etwas änderst.
+- [x] **1. Repo erkunden:** Modellpipeline (ELO, Pre-Season-ELO, SOG-Allowed, MC-10k-Simulation, mvprior, b2b), Snapshot-/Versionslogik, server/scripts/backtest-*. Fasse kurz zusammen, wo was liegt, bevor du etwas änderst.
 - [ ] **2. Walk-Forward-Evaluationsskript** bauen (oder das bestehende erweitern), das Varianten gegeneinander rechnet:
    - auf historischen SIHF-Saisons (wie modelD)
    - auf 2026/27, streng chronologisch. Die Varianten werden selbst walk-forward neu berechnet und nicht aus den Snapshots gelesen. Die Baseline wird gleich berechnet, damit der Vergleich fair ist.
@@ -55,4 +55,12 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
 - Empirisch (getrennt): rekonstruiert n=92 Brier 0.2289 / live n=88 Brier 0.2120; Diff −0.0169, 95%-CI [−0.049, +0.016] (enthält 0). Split ist temporal (früh vs. spät), rekonstruiert ist schlechter statt besser → bestätigt kein Leak.
 - Ergebnis in docs/model-health/2026-12-04.md ergänzt (Abschnitt „Datenintegrität & Leak-Check"). Regel im `model-health`-Skill ergänzt: live vs. rekonstruiert künftig immer getrennt ausweisen.
 - STOPP-Bedingung nicht ausgelöst → weiter mit Schritt 1.
+
+### Schritt 1 – Repo-Erkundung (2026-12-04)
+- **ELO:** src/elo.js (`computeElo`, `ELO_CONFIG`: eloStart 1500, baseK 16, homeAdvantage 65, seasonEndRegression 0.25, dynamischer K `kFactorByGames` auf kumulative Spiele). `homeWinProbability()` Logistik.
+- **Pre-Season-ELO:** src/preseasonElo.js + public/preseason-elo.json (Carryover, 25% Regression).
+- **Marktwert-Prior:** src/marketValuePrior.js (Spread ±120, aktuelle Marktwerte, nur Startwert).
+- **Sim/Tore:** src/playoffSim.js (`computeFixtures`, `CALIBRATION` Heim 3.0496/Auswärts 2.5309, supremacySlope 4, SOG-Adj weight 0.15, `simulateGameResult` 10k-MC). **b2b:** src/restDays.js (±0.04).
+- **Snapshots/Versionen:** server/scripts/predictions.js (`ensurePredictionSnapshots` live, `rebuildFinalGameSnapshots` walk-forward, `buildModelVersion`).
+- **Backtest-Harness:** server/scripts/backtesting/ (`run.js`→public/backtest-results.json, `predictors.js` v0/v1/v2/v2_sog/v3/production_reference walk-forward, `stats.js` Bootstrap/ECE, `loadHistorical.js` 9 Saisons, `modelVersions.js`). **Lücke:** läuft nur auf Archiv, nicht auf 2026/27, kein REG/OT-SO-Split → Schritt 2.
  
