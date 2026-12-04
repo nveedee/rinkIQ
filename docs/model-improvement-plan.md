@@ -1,0 +1,58 @@
+# RinkIQ – Modell-Verbesserungsplan
+
+Du arbeitest im RinkIQ-Repo (National-League-Prognosetool, Saison 2026/27). Ziel: das Prognosemodell anhand der Auswertung der ersten 180 Saisonspiele verbessern, ohne Datenleck und ohne die bestehenden Snapshots zu verändern. Nutze für jede Modelländerung den Skill `model-eval` und für alles rund um Snapshots und Versionen `snapshot-safety`.
+
+Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gewählten Config-Werte und Ergebnisse.
+
+## Ausgangslage (Health-Report 2026-12-04, n=180)
+- Gesamt: Accuracy 62.8%, Brier 0.2207, LogLoss 0.6321, ECE 0.052. Backtest-Referenz (modelD): 61.2% / 0.2318 / 0.6558. BSS +0.130 gegen die laufende Heimquote.
+- **92/180 Snapshots sind rekonstruiert (nicht live eingefroren).** Die Zahlen oben sind erst belastbar, wenn Schritt 0 erledigt ist.
+- Trend: Der Brier fällt von 0.237 (Spiele 1–30) auf 0.210 (151–180), die durchschnittliche Favoritenwahrscheinlichkeit steigt von 58% auf 62.5%.
+- Kalibrierung: Platt-Steigung b=1.57, CI [0.87, 2.35]. Die Steigung ist also noch nicht signifikant ≠ 1. Hinweis auf zu vorsichtige Prognosen (65–75%-Bins treffen 82–86%), aber unbestätigt.
+- ZSC auswärts 12/12 bei Ø 64.6% Prognose. Nach Holm ist keine Team-Zelle signifikant (kleinstes p = 0.32).
+- Tore: Erwartet 5.75, real 6.05 (Bias -0.30). Die Tor-Kalibrierung ist bewusst statisch (goal-calibration-static-by-design).
+- OT/SO: Accuracy 54.3%, Brier 0.244. REG: 64.8% / 0.215.
+- Version +b2b: nur n=28, mit dem Rest nicht vergleichbar.
+
+## Vorgehen
+- [x] **0. Leak-Check rekonstruierte Snapshots (Pflicht zuerst):**
+   - Rekonstruktionslogik finden: Welche Daten (ELO-Stand, Pre-Season-ELO, SOG-Allowed, mvprior, b2b) nutzt sie mit welchem Stichtag? Strikt Datum < Spieldatum?
+   - Live und rekonstruiert getrennt auswerten (n, Brier, LogLoss, ECE, Accuracy, Bootstrap-CI der Differenz).
+   - Ergebnis im Health-Report ergänzen. Im `model-health`-Skill festhalten, dass live und rekonstruiert künftig immer getrennt ausgewiesen werden.
+   - Falls ein Leak gefunden wird: STOPP, mir berichten, nichts weiter ändern.
+- [ ] **1. Repo erkunden:** Modellpipeline (ELO, Pre-Season-ELO, SOG-Allowed, MC-10k-Simulation, mvprior, b2b), Snapshot-/Versionslogik, server/scripts/backtest-*. Fasse kurz zusammen, wo was liegt, bevor du etwas änderst.
+- [ ] **2. Walk-Forward-Evaluationsskript** bauen (oder das bestehende erweitern), das Varianten gegeneinander rechnet:
+   - auf historischen SIHF-Saisons (wie modelD)
+   - auf 2026/27, streng chronologisch. Die Varianten werden selbst walk-forward neu berechnet und nicht aus den Snapshots gelesen. Die Baseline wird gleich berechnet, damit der Vergleich fair ist.
+   - Kennzahlen: Brier, LogLoss, ECE (10 Bins), Accuracy, Bias, getrennt nach REG/OT-SO, Ausgabe als JSON wie backtest-preseason-h2h-result.json
+- [ ] **3. Varianten**, einzeln und kombiniert, jede per Config-Flag ein- und ausschaltbar:
+   - [ ] a) **Recalibration:** rollierender Platt-/Temperature-Fit auf logit(p_home), nur auf vergangenen Spielen gefittet, mit Mindest-n (z.B. 60) und Shrinkage der Steigung Richtung 1 (b_eff = 1 + λ·(b−1)). λ und Mindest-n per Walk-Forward wählen. λ=0 (keine Recalibration) ist ein gültiges Ergebnis.
+   - [ ] b) **ELO-Konvergenz:** höherer K-Faktor in den ersten N Saisonspielen pro Team (N=15–20, danach linear auf den Basis-K), optional Margin-of-Victory-Multiplikator. Prüfen, ob es einen Deckel oder eine Regression gibt, die Topteams bremst.
+   - [ ] c) **Teamspezifischer Heimvorteil:** Liga-Heimvorteil + Team-Offset, mit starker Bayes-Shrinkage Richtung Liga-Mittel (Prior aus historischen Saisons).
+   - [ ] d) **Adaptive Tor-Erwartung:** Nur als Variante hinter einem Flag testen. Die statische Kalibrierung ist eine bewusste Designentscheidung und bleibt Default, ausser die Variante ist auf beiden Datensätzen klar besser (CI ohne 0). Liga-Torniveau = Mix aus historisch (5.58) und laufender Saison, w = n_games/(n_games + k), k per Walk-Forward.
+   - [ ] e) **OT-Wahrscheinlichkeit:** P(OT) explizit aus der Simulation ausgeben und auswerten (Brier auf das OT-Ereignis). Siegwahrscheinlichkeiten in OT/SO Richtung 50% ziehen, falls das walk-forward besser abschneidet.
+- [ ] **4. Ergebnis-Tabelle:** Baseline gegen jede Variante gegen die beste Kombination, historisch und 2026/27 getrennt, Bootstrap-CI (1000 Resamples, gepaart) für die Brier-Differenz. Eine Verbesserung gilt nur, wenn sie auf beiden Datensätzen besser ist.
+- [ ] **5. Neue Modellversion** mit der besten Kombination (z.B. `...+recal+kboost-v2`). Bestehende Snapshots NICHT überschreiben. Wenn keine Variante besteht: keine neue Version, nur dokumentieren.
+- [ ] **6. Shadow-Mode:** Die neue Version für alle kommenden Spiele parallel zur Produktivversion speichern. Im Model-Performance-Dashboard eine Sektion «Shadow-Vergleich» ergänzen: gleiche Spiele, beide Versionen, Brier-Differenz mit CI.
+- [ ] **7. Dashboard:**
+   - [ ] Spiele mit Favorit unter 55% als «Toss-up» statt «X favorisiert» anzeigen
+   - [ ] Brier Skill Score gegen die laufende Heimquote als KPI
+   - [ ] Team-Analyse: Standardfehler bzw. Aussagekraft pro Zelle
+   - [ ] Live vs. rekonstruiert getrennt ausweisen (bzw. Filter)
+
+## Regeln
+- Kein Lookahead: Jede Prognose nutzt nur Daten mit Spieldatum < Prognosespiel.
+- Hyperparameter nur über Walk-Forward wählen.
+- Bestehende Tests müssen grün bleiben. Für Recalibration, adaptive Tore und K-Schedule Unit-Tests ergänzen.
+- Nach jedem abgeschlossenen Schritt committen.
+- Am Schluss: kurze Zusammenfassung mit Ergebnis-Tabelle, was übernommen wurde und was nicht (mit Begründung) und welche Config-Werte gewählt wurden.
+
+## Log
+<!-- Hier Ergebnisse und gewählte Config-Werte pro Schritt eintragen -->
+
+### Schritt 0 – Leak-Check rekonstruierte Snapshots (2026-12-04)
+- **Kein Leak.** Rekonstruktion (`rebuildFinalGameSnapshots`, server/scripts/predictions.js) setzt das Zielspiel auf `status:'scheduled'`; ELO/SOG/Power/Standings filtern strikt über `isFinalGame` (status === 'final') und schliessen es aus → nur Spiele mit Datum < Spieldatum fliessen ein. Einzige Anachronie: Saison-Start-Marktwert-Prior nutzt aktuelle Marktwerte (resultat-frei, identisch zum Live-Modell).
+- Empirisch (getrennt): rekonstruiert n=92 Brier 0.2289 / live n=88 Brier 0.2120; Diff −0.0169, 95%-CI [−0.049, +0.016] (enthält 0). Split ist temporal (früh vs. spät), rekonstruiert ist schlechter statt besser → bestätigt kein Leak.
+- Ergebnis in docs/model-health/2026-12-04.md ergänzt (Abschnitt „Datenintegrität & Leak-Check"). Regel im `model-health`-Skill ergänzt: live vs. rekonstruiert künftig immer getrennt ausweisen.
+- STOPP-Bedingung nicht ausgelöst → weiter mit Schritt 1.
+ 
