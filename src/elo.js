@@ -5,7 +5,6 @@
 // - Nicht-linearer Torunterschied (logarithmisch)
 // - Unterschiedliche Gewichtung: Regulation vs. OT vs. SO
 // - Dynamischer K-Faktor (abhängig von Spielanzahl)
-// - Optionale Form-Gewichtung (aktuell deaktiviert, siehe formDecayFactor)
 // - Regression zum Mittelwert bei Saisonwechsel (falls Spiele ein `season`-Feld tragen)
 //
 // Parameter kalibriert per Walk-Forward-Backtest auf den historischen
@@ -42,11 +41,6 @@ export const ELO_CONFIG = {
   // log(goalDiff + 1) um extreme Kantersiege zu dämpfen
   goalDiffFactor: 0.7,      // 0 = ignoriert, 1 = stark berücksichtigt
 
-  // Form-Gewichtung: zusätzliches Gewicht für Teams mit wenig Spielerfahrung
-  // (0 = deaktiviert). Per Backtest verschlechterte ein von 0 verschiedener
-  // Wert die Prognosequalität leak-frei betrachtet -> Default aus.
-  formDecayFactor: 0,
-
   // Saisonend-Regression: Anteil, um den jedes Team-Rating bei Saisonwechsel
   // zurück zu eloStart gezogen wird (0 = kein Reset, 1 = voller Reset).
   // Greift nur, wenn Spiele ein `season`-Feld tragen und dieses wechselt.
@@ -69,12 +63,12 @@ export const ELO_CONFIG = {
 // ============================================================================
 
 // Dynamischer K-Faktor basierend auf bisher gespielten Spielen (nur Vergangenheit!)
+// Die letzte Tier-Grenze ist Infinity und fängt jeden Wert ab -> die Schleife
+// liefert immer einen Treffer (kein Fallback danach nötig).
 function getKFactor(gamesPlayed, baseK) {
   for (const { maxGames, kRatio } of ELO_CONFIG.kFactorByGames) {
     if (gamesPlayed <= maxGames) return baseK * kRatio
   }
-  const last = ELO_CONFIG.kFactorByGames[ELO_CONFIG.kFactorByGames.length - 1]
-  return baseK * last.kRatio
 }
 
 // Ergebnis-Score basierend auf Resultat-Typ.
@@ -103,15 +97,6 @@ function getGoalDiffMultiplier(goalDiff) {
   // log(|goalDiff| + 1): 1 Tor → 0.69, 2 Tore → 1.10, 5 Tore → 1.79
   const factor = Math.log(Math.abs(goalDiff) + 1)
   return 1.0 + ELO_CONFIG.goalDiffFactor * (factor - 1)
-}
-
-// Form-Modifier: dämpft frühe Spiele eines Teams leicht.
-// Verwendet AUSSCHLIESSLICH die Anzahl bereits gespielter Spiele (Stand vor
-// dem aktuellen Spiel) — keine Kenntnis künftiger Spiele. Bei
-// formDecayFactor = 0 (Default) neutral (= 1).
-function getFormModifier(gamesPlayedSoFar) {
-  if (ELO_CONFIG.formDecayFactor <= 0) return 1.0
-  return 1 - Math.exp(-ELO_CONFIG.formDecayFactor * (gamesPlayedSoFar + 1))
 }
 
 // ============================================================================
@@ -185,13 +170,9 @@ export function computeElo(teams, games, settings, initialRatings) {
     const kH = getKFactor(gamesPlayedH, baseK)
     const kA = getKFactor(gamesPlayedA, baseK)
 
-    // === FORM-MODIFIER (leak-frei, per Default neutral) ===
-    const formH = getFormModifier(gamesPlayedH)
-    const formA = getFormModifier(gamesPlayedA)
-
     // === ENDBERECHNUNG ===
-    const deltaH = kH * goalMult * formH * (scoreH - expH)
-    const deltaA = kA * goalMult * formA * (scoreA - expA)
+    const deltaH = kH * goalMult * (scoreH - expH)
+    const deltaA = kA * goalMult * (scoreA - expA)
 
     const newH = rh + deltaH
     const newA = ra + deltaA
