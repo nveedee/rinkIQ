@@ -75,7 +75,11 @@ export default function SystemStatus() {
 
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <h2 style={{ marginTop: 0 }}>SIHF</h2>
-        <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Letzter Lauf</span><span>{fmt(sys?.sync?.sihf?.lastRunAt)}</span></div>
+        <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Auto-Sync</span><span>{sys?.sync?.sihf?.autoSyncEnabled ? `aktiv${sys.sync.sihf.probe?.source ? ` (${sys.sync.sihf.probe.source})` : ''}` : 'aus (403-Sperre)'}</span></div>
+        {sys?.sync?.sihf?.probe && (
+          <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Letzter Test-Request</span><span>{sys.sync.sihf.probe.lastProbeAt ? `${fmt(sys.sync.sihf.probe.lastProbeAt)} · ${sys.sync.sihf.probe.reachable ? 'erreichbar' : `gesperrt (${sys.sync.sihf.probe.lastStatus ?? 'Fehler'})`}` : 'noch keiner'}</span></div>
+        )}
+        <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Letzter Lauf</span><span>{fmt(sys?.sync?.sihf?.lastRunAt)}</span></div>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Letzter Erfolg</span><span>{fmt(sys?.sync?.sihf?.lastSuccessAt)}</span></div>
         {sys?.sync?.sihf?.lastError && <div className="bad" style={{ marginTop: 6 }}>Letzter Fehler: {sys.sync.sihf.lastError}</div>}
         {sys?.sync?.sihf?.healthWarning && <div className="bad" style={{ marginTop: 6 }}>Gesundheitswarnung: {sys.sync.sihf.healthWarning}</div>}

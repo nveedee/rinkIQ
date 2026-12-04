@@ -17,7 +17,7 @@ import {
 import { refreshProjectionSnapshot } from './projectionSnapshot.js'
 import { sendServerError } from './httpErrors.js'
 
-const { runSync: runSihfSync, runDiscover: runSihfDiscover, readSyncStatus } = sihfSync
+const { runSync: runSihfSync, runDiscover: runSihfDiscover, readSyncStatus, fetchSihfGame } = sihfSync
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DATA_DIR = path.join(__dirname, 'data')
@@ -323,6 +323,11 @@ crud('players', 'player')
 // im eigenständigen Skript; hier nur ein dünner Trigger + Status-Endpunkt.
 // ---------------------------------------------------------------------------
 let syncRunning = false
+// SIHF-Auto-Sync ist standardmässig AUS (SIHF liefert öffentlich 403). Ein
+// täglicher Test-Request (probeSihf, im listen-Block) reaktiviert ihn, sobald
+// SIHF wieder 200 liefert. Dieser Zustand wird unter /admin/system angezeigt.
+let sihfAutoSyncActive = false
+const sihfProbeState = { autoSyncEnabled: false, source: null, lastProbeAt: null, lastStatus: null, reachable: null }
 
 app.get('/api/sync-status', requireAuth, (_req, res) => {
   res.json(readSyncStatus() || { lastRunAt: null, lastSuccessAt: null })
@@ -568,6 +573,13 @@ app.get('/api/admin/system', requireAuth, (_req, res) => {
           detailFailures: sihf.detailFailures ?? null,
           detailFailureRate: sihf.detailFailureRate ?? null,
           healthWarning: sihf.healthWarning || null,
+          autoSyncEnabled: sihfProbeState.autoSyncEnabled,
+          probe: {
+            lastProbeAt: sihfProbeState.lastProbeAt,
+            lastStatus: sihfProbeState.lastStatus,
+            reachable: sihfProbeState.reachable,
+            source: sihfProbeState.source,
+          },
         },
       },
       projectionSnapshot: snap ? { computedAt: snap.computedAt, runs: snap.runs, scheduledCount: snap.scheduledCount } : null,
@@ -629,18 +641,55 @@ app.listen(PORT, () => {
   // Automatischer SIHF-Poll: standardmässig AN (Dauerbetrieb, siehe `npm run
   // serve`/README) - alle 5 Minuten während der Saison. Abschaltbar mit
   // SIHF_AUTO_SYNC=0, Intervall überschreibbar mit SIHF_SYNC_INTERVAL_MIN.
-  if (!bootSkipSync && process.env.SIHF_AUTO_SYNC !== '0') {
-    const intervalMs = (Number(process.env.SIHF_SYNC_INTERVAL_MIN) || 5) * 60 * 1000
-    console.log(`  SIHF-Auto-Sync aktiv (alle ${intervalMs / 60000} Min.)`)
-    const poll = () => {
-      if (syncRunning) return
-      syncRunning = true
-      runExclusive(() => runSihfSync({ write: true, log: (...a) => console.log('[SIHF SYNC]', ...a) }))
-        .then(() => refreshSnapshotSafe())
-        .catch((e) => console.error('[SIHF SYNC] Fehler:', e.message))
-        .finally(() => { syncRunning = false })
+  // SIHF-Auto-Sync: standardmässig AUS, weil data.sihf.ch den öffentlichen
+  // Zugang mit HTTP 403 sperrt ("Public access to this API is not allowed").
+  // Statt blind alle 5 Min. ins 403 zu laufen, prüft ein TÄGLICHER einzelner
+  // Test-Request die Erreichbarkeit: bei 200 wird der reguläre Auto-Sync
+  // automatisch (re)aktiviert, bei 403 wird weiter gewartet. Mit
+  // SIHF_AUTO_SYNC=1 lässt sich der Sync erzwingen (altes Verhalten, ohne
+  // Probe). Status: /admin/system.
+  const sihfIntervalMs = (Number(process.env.SIHF_SYNC_INTERVAL_MIN) || 5) * 60 * 1000
+  const sihfPoll = () => {
+    if (syncRunning) return
+    syncRunning = true
+    runExclusive(() => runSihfSync({ write: true, log: (...a) => console.log('[SIHF SYNC]', ...a) }))
+      .then(() => refreshSnapshotSafe())
+      .catch((e) => console.error('[SIHF SYNC] Fehler:', e.message))
+      .finally(() => { syncRunning = false })
+  }
+  const enableSihfAutoSync = (source) => {
+    if (sihfAutoSyncActive) return
+    sihfAutoSyncActive = true
+    sihfProbeState.autoSyncEnabled = true
+    sihfProbeState.source = source
+    console.log(`  SIHF-Auto-Sync AKTIV (${source}, alle ${sihfIntervalMs / 60000} Min.)`)
+    sihfPoll()
+    setInterval(sihfPoll, sihfIntervalMs)
+  }
+  const probeSihf = async () => {
+    const g = (readDb().games || []).find((x) => x.sihfGameId)
+    if (!g) { console.log('[SIHF PROBE] Keine sihfGameId vorhanden - übersprungen'); return }
+    let status = null, reachable = false
+    try {
+      const res = await fetchSihfGame(g.sihfGameId, { retries: 1 })
+      status = res.status
+      reachable = res.status >= 200 && res.status < 300 && !!res.json
+    } catch (e) { status = e.status || null; reachable = false }
+    sihfProbeState.lastProbeAt = new Date().toISOString()
+    sihfProbeState.lastStatus = status
+    sihfProbeState.reachable = reachable
+    console.log(`[SIHF PROBE] Status ${status ?? 'Fehler'} - ${reachable ? 'erreichbar -> Auto-Sync wird aktiviert' : 'weiter gesperrt/aus'}`)
+    if (reachable) enableSihfAutoSync('Test-Request 200')
+  }
+  if (!bootSkipSync) {
+    if (process.env.SIHF_AUTO_SYNC === '1') {
+      enableSihfAutoSync('SIHF_AUTO_SYNC=1 erzwungen')
+    } else {
+      const probeIntervalMs = (Number(process.env.SIHF_PROBE_INTERVAL_HOURS) || 24) * 60 * 60 * 1000
+      console.log(`  SIHF-Auto-Sync AUS (403-Sperre) - täglicher Test-Request (alle ${probeIntervalMs / 3600000} h) reaktiviert bei 200.`)
+      setTimeout(() => probeSihf(), 8000)
+      setInterval(() => { if (!sihfAutoSyncActive) probeSihf() }, probeIntervalMs)
     }
-    setInterval(poll, intervalMs)
   }
 
   // National-League-API-Sync: läuft immer einmal beim Serverstart (fire-and-
