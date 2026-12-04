@@ -63,6 +63,10 @@ export default function SystemStatus() {
         <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Letzter Lauf</span><span>{fmt(sys?.sync?.sihf?.lastRunAt)}</span></div>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Letzter Erfolg</span><span>{fmt(sys?.sync?.sihf?.lastSuccessAt)}</span></div>
         {sys?.sync?.sihf?.lastError && <div className="bad" style={{ marginTop: 6 }}>Letzter Fehler: {sys.sync.sihf.lastError}</div>}
+        {sys?.sync?.sihf?.healthWarning && <div className="bad" style={{ marginTop: 6 }}>Gesundheitswarnung: {sys.sync.sihf.healthWarning}</div>}
+        {sys?.sync?.sihf?.detailRequests != null && <div className="muted" style={{ marginTop: 6, fontSize: 12 }}>
+          Detail-Requests: {sys.sync.sihf.detailRequests} · Fehler: {sys.sync.sihf.detailFailures} · Fehlerquote: {Math.round((sys.sync.sihf.detailFailureRate || 0) * 1000) / 10}%
+        </div>}
         <button className="btn mt" onClick={runSihf} disabled={busy} style={{ marginTop: 10 }}>{busy === 'sihf' ? 'Synchronisiert…' : 'SIHF jetzt synchronisieren'}</button>
       </div>
 

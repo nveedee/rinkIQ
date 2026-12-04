@@ -84,6 +84,7 @@ const SIHF_TO_TEAM_ID = {
 // (siehe Kommentar oben: "nicht bei jedem Poll alle Spiele abrufen").
 const CHECK_WINDOW_PAST_DAYS = 2
 const CHECK_WINDOW_FUTURE_DAYS = 3
+const DETAIL_FAILURE_WARNING_THRESHOLD = 0.20
 
 // ============================================================================
 // HTTP: Timeout, Retry, Rate-Limit-Beachtung
@@ -731,7 +732,7 @@ function inCheckWindow(game, now) {
   return d >= new Date(past.toDateString()) && d <= new Date(future.toDateString())
 }
 
-async function runSync({ write, log, now = new Date() }) {
+async function runSync({ write, log, now = new Date(), fetchGame = fetchSihfGame }) {
   const db = readDb()
   const candidates = db.games.filter((g) => g.sihfGameId && inCheckWindow(g, now))
 
@@ -746,7 +747,7 @@ async function runSync({ write, log, now = new Date() }) {
     const label = `${g.homeTeamId} – ${g.awayTeamId}`
     let res
     try {
-      res = await fetchSihfGame(g.sihfGameId, { log })
+      res = await fetchGame(g.sihfGameId, { log })
     } catch (e) {
       errors++
       log(`✗ ${label}: Fehler (${e.message})`)
@@ -797,10 +798,22 @@ async function runSync({ write, log, now = new Date() }) {
 
   if (write && (updated > 0 || predictionSummary.created > 0 || predictionSummary.updated > 0 || replaySaved > 0)) writeDb(db)
 
+  const detailRequests = candidates.length
+  const detailFailures = errors
+  const detailFailureRate = detailRequests > 0 ? detailFailures / detailRequests : 0
+  const healthWarning = detailRequests > 0 && detailFailureRate > DETAIL_FAILURE_WARNING_THRESHOLD
+    ? `SIHF-Detail-Sync: ${detailFailures}/${detailRequests} Detail-Requests fehlgeschlagen (${(detailFailureRate * 100).toFixed(1)}%, Schwelle > ${(DETAIL_FAILURE_WARNING_THRESHOLD * 100).toFixed(0)}%)`
+    : null
+  if (healthWarning) log(`⚠ ${healthWarning}`)
+
   const summary = {
     checked: candidates.length, updated, unchanged, duplicates, errors, replaySaved,
     predictionsCreated: predictionSummary.created,
     predictionsUpdated: predictionSummary.updated,
+    detailRequests,
+    detailFailures,
+    detailFailureRate,
+    healthWarning,
   }
   log(`→ ${updated} Spiel${updated === 1 ? '' : 'e'} aktualisiert`)
   log(`→ ${duplicates} Duplikate`)
@@ -839,7 +852,7 @@ async function main() {
   }
 }
 
-module.exports = { runSync, runDiscover, parseSihfGame, computeGameUpdate, fetchSihfGame, SIHF_TO_TEAM_ID, readSyncStatus, parseLiveSnapshot, parseLineups, parseReplayTimeline, isReplayTimelineComplete, saveReplayTimelineIfBetter }
+module.exports = { runSync, runDiscover, parseSihfGame, computeGameUpdate, fetchSihfGame, SIHF_TO_TEAM_ID, readSyncStatus, parseLiveSnapshot, parseLineups, parseReplayTimeline, isReplayTimelineComplete, saveReplayTimelineIfBetter, DETAIL_FAILURE_WARNING_THRESHOLD }
 
 if (require.main === module) {
   main()

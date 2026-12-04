@@ -556,7 +556,15 @@ app.get('/api/admin/system', requireAuth, (_req, res) => {
       },
       sync: {
         nl: { lastRunAt: nl.lastRunAt || null, lastSuccessAt: nl.lastSuccessAt || null, lastError: nl.lastError || null },
-        sihf: { lastRunAt: sihf.lastRunAt || null, lastSuccessAt: sihf.lastSuccessAt || null, lastError: sihf.lastError || null },
+        sihf: {
+          lastRunAt: sihf.lastRunAt || null,
+          lastSuccessAt: sihf.lastSuccessAt || null,
+          lastError: sihf.lastError || null,
+          detailRequests: sihf.detailRequests ?? null,
+          detailFailures: sihf.detailFailures ?? null,
+          detailFailureRate: sihf.detailFailureRate ?? null,
+          healthWarning: sihf.healthWarning || null,
+        },
       },
       projectionSnapshot: snap ? { computedAt: snap.computedAt, runs: snap.runs, scheduledCount: snap.scheduledCount } : null,
       runtime: {
