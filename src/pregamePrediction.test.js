@@ -165,3 +165,20 @@ test('Ohne Snapshot: computeMatchForecasts()-Pfad und ein manueller Live-Fallbac
   assert.equal(resolved.pOT, liveEntry.pOT)
   assert.equal(resolved.pSO, liveEntry.pSO)
 })
+
+test('BUG-13: alter Snapshot ohne expectedHomeGoals überschreibt die Live-Torerwartung NICHT mit undefined', () => {
+  const gameId = 'game_old_snapshot'
+  // Live-Forecast hat eine gültige Torerwartung ...
+  const forecasts = [{ gameId, pHomeWin: 0.6, pAwayWin: 0.4, expHomeGoals: 3.1, expAwayGoals: 2.4, eloHome: 1520, eloAway: 1490 }]
+  // ... der Snapshot (älter) kennt die expectedHomeGoals/-AwayGoals noch nicht.
+  const oldSnapshot = [{ gameId, homeWinProbability: 0.58, awayWinProbability: 0.42 /* keine expectedHomeGoals/eloHome */ }]
+
+  const [row] = withPregamePredictions(forecasts, oldSnapshot)
+  // Snapshot-Wahrscheinlichkeiten werden (als eingefrorene Quelle) übernommen ...
+  assert.equal(row.pHomeWin, 0.58)
+  // ... aber fehlende numerische Zusatzfelder fallen auf den Live-Wert zurück statt undefined zu werden.
+  assert.equal(row.expHomeGoals, 3.1)
+  assert.equal(row.expAwayGoals, 2.4)
+  assert.equal(row.eloHome, 1520)
+  assert.equal(row.eloAway, 1490)
+})

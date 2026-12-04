@@ -106,22 +106,27 @@ export function getPregamePrediction(gameId, predictions, liveForecast) {
 // unverändert, nur die Prognosefelder werden ggf. ersetzt.
 export function withPregamePredictions(forecasts, predictions) {
   if (!Array.isArray(forecasts)) return forecasts
+  // Snapshot-Wert nur übernehmen, wenn er numerisch vorhanden ist - sonst den
+  // bereits vorhandenen Live-Wert behalten. Ein älterer Snapshot ohne z.B.
+  // expectedHomeGoals/eloHome darf eine gültige Live-Torerwartung nicht durch
+  // undefined ersetzen (BUG-13).
+  const pick = (snapVal, liveVal) => (Number.isFinite(snapVal) ? snapVal : liveVal)
   return forecasts.map((f) => {
     const p = getPregamePrediction(f.gameId, predictions, f)
     if (!p) return f
     return {
       ...f,
-      pHomeWin: p.pHomeWin,
-      pAwayWin: p.pAwayWin,
-      pOT: p.pOT,
-      pSO: p.pSO,
-      pDecision: p.pDecision,
-      expHomeGoals: p.expHomeGoals,
-      expAwayGoals: p.expAwayGoals,
-      eloHome: p.eloHome,
-      eloAway: p.eloAway,
-      playerRatingAdjHome: p.playerRatingAdjHome,
-      playerRatingAdjAway: p.playerRatingAdjAway,
+      pHomeWin: pick(p.pHomeWin, f.pHomeWin),
+      pAwayWin: pick(p.pAwayWin, f.pAwayWin),
+      pOT: pick(p.pOT, f.pOT),
+      pSO: pick(p.pSO, f.pSO),
+      pDecision: pick(p.pDecision, f.pDecision),
+      expHomeGoals: pick(p.expHomeGoals, f.expHomeGoals),
+      expAwayGoals: pick(p.expAwayGoals, f.expAwayGoals),
+      eloHome: pick(p.eloHome, f.eloHome),
+      eloAway: pick(p.eloAway, f.eloAway),
+      playerRatingAdjHome: pick(p.playerRatingAdjHome, f.playerRatingAdjHome),
+      playerRatingAdjAway: pick(p.playerRatingAdjAway, f.playerRatingAdjAway),
       predictionSource: p.source,
     }
   })
