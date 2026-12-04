@@ -263,9 +263,16 @@ export function computeFixtures(teams, games, settings, players = [], initialRat
   const startStandings = computeStandings(teams, finalGames)
   const startPts = {}
   const startWins = {}
+  const startGF = {}
+  const startGA = {}
   startStandings.forEach((r) => {
     startPts[r.team.id] = r.pts
     startWins[r.team.id] = r.w + r.otw
+    // Kumulative Saison-Tore als Tiebreaker-Basis (TD / erzielte Tore, Stufe 4/5),
+    // auf derselben Grundlage wie computeStandings (voller Endstand inkl. OT/SO-
+    // Entscheidungstor). Die Simulation unten zählt die Restspiele konsistent dazu.
+    startGF[r.team.id] = r.gf
+    startGA[r.team.id] = r.ga
   })
   const startH2H = buildHeadToHeadPointsMap(finalGames)
 
@@ -309,7 +316,7 @@ export function computeFixtures(teams, games, settings, players = [], initialRat
     date: g.date,
   }))
 
-  return { fixtures, startPts, startWins, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount: overriddenGames.length }
+  return { fixtures, startPts, startWins, startGF, startGA, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount: overriddenGames.length }
 }
 
 const FORECAST_GOAL_TRUNCATION = 30 // Poisson(k>30; λ<=6) numerisch vernachlässigbar (<1e-12)
@@ -578,7 +585,7 @@ export function simulateSeasonProjections(
   settings,
   { runs = SIMULATION_RUNS, seed = 12345, players = [], initialRatings, overrides, trackPaths = false } = {}
 ) {
-  const { fixtures, startPts, startWins, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount } =
+  const { fixtures, startPts, startWins, startGF, startGA, startH2H, eloRatings, eloStart, homeAdvElo, sogAdjustments, playerRatingAdjustments, overriddenCount } =
     computeFixtures(teams, games, settings, players, initialRatings, overrides)
 
   // Ohne offene, noch zu simulierende Spiele UND ohne What-if-Vorgaben gibt
@@ -666,8 +673,8 @@ export function simulateSeasonProjections(
     teamIds.forEach((id) => {
       pts[id] = startPts[id]
       wins[id] = startWins[id] || 0
-      gf[id] = 0
-      ga[id] = 0
+      gf[id] = startGF[id] || 0
+      ga[id] = startGA[id] || 0
     })
     // Direkter Vergleich (Tiebreaker Stufe 3, siehe compareTiebreak in
     // src/stats.js): startet bei den PUNKTEN aus den bereits gespielten
@@ -683,16 +690,14 @@ export function simulateSeasonProjections(
       const { homeGoals, awayGoals, decision } = simulateGameResult(rng, f)
       const homeWon = homeGoals > awayGoals
 
-      // gf/ga zählen weiterhin die Regulationstore VOR dem OT/SO-Entscheidungstor
-      // (identisch zum bisherigen Verhalten) - simulateGameResult liefert für
-      // OT/SO das inkl. Entscheidungstor, hier wird es für die Torstatistik
-      // wieder herausgerechnet.
-      const rawHome = decision === 'REG' ? homeGoals : homeGoals - (homeWon ? 1 : 0)
-      const rawAway = decision === 'REG' ? awayGoals : awayGoals - (homeWon ? 0 : 1)
-      gf[f.home] += rawHome
-      ga[f.home] += rawAway
-      gf[f.away] += rawAway
-      ga[f.away] += rawHome
+      // gf/ga zählen den vollen simulierten Endstand (inkl. OT/SO-Entscheidungstor),
+      // exakt wie computeStandings die realen Spiele zählt - damit die Seed-Basis
+      // (startGF/startGA) und die Restspiele auf derselben Grundlage liegen und
+      // der TD-/Tore-Tiebreaker zur echten Tabelle konsistent ist (BUG-11).
+      gf[f.home] += homeGoals
+      ga[f.home] += awayGoals
+      gf[f.away] += awayGoals
+      ga[f.away] += homeGoals
 
       let homePts, awayPts
       if (decision === 'REG') {

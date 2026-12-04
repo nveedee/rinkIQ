@@ -24,6 +24,13 @@ import { simulateSeasonProjections } from '../src/playoffSim.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PRESEASON_PATH = path.join(__dirname, '..', 'public', 'preseason-elo.json')
 
+// Version der Projektions-LOGIK (nicht der Daten). Hochzählen, wenn eine
+// Änderung die projizierten Wahrscheinlichkeiten/Ränge verändert, damit
+// gespeicherte Snapshots zuordenbar bleiben (snapshot-safety Regel 2).
+//  - 1: ursprünglich (Tiebreaker-Tordifferenz nur aus Restspielen)
+//  - 2: kumulative Saison-Tordifferenz im Seeding (BUG-11)
+export const PROJECTION_VERSION = 2
+
 // Identische Formel wie src/preseasonElo.js::computePreseasonRatings (dort an
 // einen React-Hook gekoppelt - hier bewusst repliziert, um `react` nicht in
 // den Server-Prozess zu ziehen).
@@ -81,6 +88,7 @@ export function computeProjectionSnapshot(db, { runs = Number(process.env.PROJEC
     stdDevRank: r.stdDevRank,
   }))
   return {
+    projectionVersion: PROJECTION_VERSION,
     computedAt: new Date().toISOString(),
     runs: sim.runs,
     scheduledCount: sim.scheduledCount,

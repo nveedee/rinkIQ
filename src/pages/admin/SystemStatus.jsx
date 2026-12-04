@@ -70,6 +70,9 @@ export default function SystemStatus() {
         {sys?.projectionSnapshot ? (
           <>
             <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Berechnet am</span><span>{fmt(sys.projectionSnapshot.computedAt)}</span></div>
+            {sys.projectionSnapshot.projectionVersion != null && (
+              <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Projektions-Version</span><span>v{sys.projectionSnapshot.projectionVersion}</span></div>
+            )}
             <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Simulationsläufe</span><span>{sys.projectionSnapshot.runs?.toLocaleString('de-CH')}</span></div>
             <div className="row" style={{ justifyContent: 'space-between', marginTop: 4 }}><span className="muted">Offene Spiele</span><span>{sys.projectionSnapshot.scheduledCount}</span></div>
           </>

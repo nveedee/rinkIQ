@@ -21,7 +21,9 @@ import { fileURLToPath } from 'url'
 import {
   simulateSeasonProjections, computeMatchForecasts, computeSwingAnalysisForMatchday, SWING_CATEGORIES,
   filterLockedRuns, computePointsTargets, LOCK_MIN_SAMPLE, POINTS_CONFIDENCE_LEVELS, POINTS_TARGET_CATEGORIES,
+  computeFixtures,
 } from './playoffSim.js'
+import { compareTiebreak } from './stats.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SEED_PATH = path.join(__dirname, '..', 'server', 'data', 'seed.json')
@@ -211,6 +213,32 @@ test('LOCK FINAL STANDINGS: widersprüchliche Locks liefern 0 Läufe statt Abstu
   assert.equal(locked.matchingRuns, 0)
   assert.equal(locked.sufficientSample, false)
   assert.ok(locked.matchingRuns < LOCK_MIN_SAMPLE)
+})
+
+test('BUG-11: Sim-Seeding trägt kumulative Saison-Tordifferenz (Szenario A +40 / B +5)', () => {
+  // A und B gleich auf Punkten (6) und Siegen (2), kein direkter Vergleich,
+  // aber A hat +40 Tordifferenz, B nur +5. Die Simulation muss A vor B
+  // einreihen - vor dem Fix startete gf/ga je Lauf bei 0, der TD-Tiebreaker
+  // sah also nur die (hier nicht vorhandenen) Restspiele.
+  const T = [ // B absichtlich VOR A, damit der Bug (Gleichstand -> Eingabereihenfolge) B bevorzugen würde
+    { id: 'B', name: 'B' }, { id: 'A', name: 'A' },
+    { id: 'C', name: 'C' }, { id: 'D', name: 'D' }, { id: 'E', name: 'E' }, { id: 'F', name: 'F' },
+  ]
+  const f = (id, home, away, hg, ag) => ({ id, status: 'final', date: '2026-10-0' + id.slice(-1), homeTeamId: home, awayTeamId: away, homeGoals: hg, awayGoals: ag, decision: 'REG' })
+  const G = [
+    f('1', 'A', 'C', 21, 1), // A +20
+    f('2', 'A', 'D', 21, 1), // A +20  -> A: 2 Siege, 6 Pkt, TD +40
+    f('3', 'B', 'E', 4, 1),  // B +3
+    f('4', 'B', 'F', 3, 1),  // B +2   -> B: 2 Siege, 6 Pkt, TD +5
+  ]
+  const { startPts, startWins, startGF, startGA } = computeFixtures(T, G, {}, [])
+  assert.equal(startGF.A - startGA.A, 40)
+  assert.equal(startGF.B - startGA.B, 5)
+  assert.equal(startPts.A, startPts.B) // gleich auf Punkten
+  assert.equal(startWins.A, startWins.B) // und Siegen
+  const rowA = { id: 'A', pts: startPts.A, wins: startWins.A, gf: startGF.A, ga: startGA.A }
+  const rowB = { id: 'B', pts: startPts.B, wins: startWins.B, gf: startGF.B, ga: startGA.B }
+  assert.ok(compareTiebreak(rowA, rowB) < 0, 'A (höhere TD) muss vor B eingereiht werden')
 })
 
 test('POINTS-TARGETS: monoton steigende Punkte-Schwellen über die Konfidenzstufen, oder Dash', () => {
