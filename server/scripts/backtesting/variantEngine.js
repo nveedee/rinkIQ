@@ -48,6 +48,81 @@ export const BASELINE_CONFIG = {
   teamHomeAdv: null,            // { k } (Prior-Stärke in Spielen) oder null
   // Adaptive Tor-Erwartung (Schritt 3d): Liga-Torniveau = Mix hist/laufend.
   adaptiveGoals: null,          // { k } oder null
+  // Starttorhüter (Schritt B): logit-Zuschlag aus (Starter-SV% − Team-Ø-SV%),
+  // beide stark zur Liga-Mitte geshrinkt, strikt walk-forward.
+  //   { weight, kGoalie, kTeam, mode: 'oracle'|'predicted', leaguePrior }
+  // mode 'oracle' nutzt den TATSÄCHLICHEN Starter des Prognosespiels (Lookahead,
+  // nur als Obergrenze), 'predicted' den letzten bekannten Starter des Teams
+  // (leckfrei, deployfähig).
+  goalieStarter: null,
+}
+
+// --- Starttorhüter-Stärke (Schritt B), walk-forward ---
+// Starter eines Teams in einem Spiel = Torhüter mit der meisten Eiszeit; fehlt
+// die (laufende Saison, TOI=0), der mit den meisten Schüssen (saves+ga).
+function pickStarter(goalies) {
+  if (!goalies || !goalies.length) return null
+  return goalies.reduce((best, g) => {
+    const s = g.sec || 0, bs = best.sec || 0
+    if (s !== bs) return s > bs ? g : best
+    return (g.saves + g.ga) > (best.saves + best.ga) ? g : best
+  })
+}
+
+// Gibt Map(gameId -> logit-Shift) zurück. Globale, chronologische (leckfreie)
+// Torhüter-/Team-/Liga-Historie; jede Prognose nutzt nur Spiele davor. Nach der
+// Prognose wird mit dem TATSÄCHLICHEN Starter fortgeschrieben (auch im
+// predicted-Modus - dort bestimmt nur die PROGNOSE den letzten Starter).
+function computeGoalieAdj(gamesBySeason, opt) {
+  const weight = opt.weight ?? 4
+  const kGoalie = opt.kGoalie ?? 200
+  const kTeam = opt.kTeam ?? 300
+  const mode = opt.mode ?? 'predicted'
+  const leaguePrior = opt.leaguePrior ?? 0.906
+  const goalieStat = new Map() // key -> { saves, shots }
+  const teamStat = new Map()   // teamId -> { saves, shots } (nur Starter-Linien)
+  const lastStarter = new Map()// teamId -> goalieKey (für 'predicted')
+  let leagueSaves = 0, leagueShots = 0
+  const shrunkSv = (stat, k) => {
+    const lg = leagueShots > 0 ? leagueSaves / leagueShots : leaguePrior
+    const saves = stat ? stat.saves : 0
+    const shots = stat ? stat.shots : 0
+    return (saves + k * lg) / (shots + k)
+  }
+  const upd = (map, key, saves, shots) => {
+    const s = map.get(key) || { saves: 0, shots: 0 }
+    s.saves += saves; s.shots += shots; map.set(key, s)
+  }
+  const out = new Map()
+  for (const seasonGames of gamesBySeason) {
+    for (const g of seasonGames) {
+      const actualHome = pickStarter(g.goaliesHome)
+      const actualAway = pickStarter(g.goaliesAway)
+      const predHomeKey = mode === 'oracle' ? (actualHome && actualHome.key) : lastStarter.get(g.homeTeamId)
+      const predAwayKey = mode === 'oracle' ? (actualAway && actualAway.key) : lastStarter.get(g.awayTeamId)
+      const teamSvHome = shrunkSv(teamStat.get(g.homeTeamId), kTeam)
+      const teamSvAway = shrunkSv(teamStat.get(g.awayTeamId), kTeam)
+      const deltaHome = predHomeKey && goalieStat.has(predHomeKey) ? shrunkSv(goalieStat.get(predHomeKey), kGoalie) - teamSvHome : 0
+      const deltaAway = predAwayKey && goalieStat.has(predAwayKey) ? shrunkSv(goalieStat.get(predAwayKey), kGoalie) - teamSvAway : 0
+      out.set(g.id, weight * (deltaHome - deltaAway))
+      // Fortschreiben mit dem tatsächlichen Starter (nach der Prognose).
+      if (actualHome) {
+        const shots = actualHome.saves + actualHome.ga
+        upd(goalieStat, actualHome.key, actualHome.saves, shots)
+        upd(teamStat, g.homeTeamId, actualHome.saves, shots)
+        leagueSaves += actualHome.saves; leagueShots += shots
+        lastStarter.set(g.homeTeamId, actualHome.key)
+      }
+      if (actualAway) {
+        const shots = actualAway.saves + actualAway.ga
+        upd(goalieStat, actualAway.key, actualAway.saves, shots)
+        upd(teamStat, g.awayTeamId, actualAway.saves, shots)
+        leagueSaves += actualAway.saves; leagueShots += shots
+        lastStarter.set(g.awayTeamId, actualAway.key)
+      }
+    }
+  }
+  return out
 }
 
 // --- Walk-Forward Pre-Game-ELO (identische Technik wie predictors.js) ---
@@ -264,6 +339,8 @@ export function runVariant(dataset, config) {
   const recalState = cfg.recal ? { xs: [], ys: [] } : null
   // Teamspezifischer Heimvorteil (3c): je Heimteam Historie {pBase, y}.
   const homeHist = cfg.teamHomeAdv ? new Map() : null
+  // Starttorhüter (B): walk-forward logit-Shift je Spiel.
+  const goalieAdj = cfg.goalieStarter ? computeGoalieAdj(gamesBySeason, cfg.goalieStarter) : null
 
   const out = new Map()
   for (const g of games) {
@@ -276,6 +353,15 @@ export function runVariant(dataset, config) {
 
     // Teamspezifischer Heimvorteil: gelernter logit-Offset, auf pBase.
     if (homeHist) pBase = applyTeamHomeAdv(pBase, homeHist.get(g.homeTeamId), cfg.teamHomeAdv.k)
+
+    // Starttorhüter (B): logit-Shift aus (Starter − Team-Ø) SV%.
+    if (goalieAdj) {
+      const shift = goalieAdj.get(g.id) || 0
+      if (shift) {
+        const clp = Math.min(1 - 1e-6, Math.max(1e-6, pBase))
+        pBase = 1 / (1 + Math.exp(-(Math.log(clp / (1 - clp)) + shift)))
+      }
+    }
 
     let pHome = pBase
     if (recalState) pHome = applyRecalibration(pHome, recalState, cfg.recal)

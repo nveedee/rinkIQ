@@ -45,6 +45,20 @@ function sumGoalieShotsAgainst(game, goalieIdsOfTeam) {
   return s
 }
 
+// Torhüter-Einzeldaten eines Teams in einem Spiel -> { key, saves, ga, sec }
+// (key = playerId). TOI fehlt in der laufenden Saison oft (BUG-01), daher
+// bestimmt der Motor den Starter notfalls über die Anzahl Schüsse (saves+ga).
+function goaliesOfTeam(game, goalieIdsOfTeam) {
+  const out = []
+  for (const st of game.playerStats || []) {
+    if (!goalieIdsOfTeam.has(st.playerId)) continue
+    const saves = num(st.saves), ga = num(st.goalsAgainst)
+    const sec = num(st.toiSec) || num(st.toiSecNl)
+    if (saves + ga > 0 || sec > 0) out.push({ key: st.playerId, saves, ga, sec })
+  }
+  return out
+}
+
 // Lädt die laufende Saison. Gibt dasselbe geformte Spiele-Array zurück wie
 // loadHistoricalGames() (finals only, chronologisch) plus die zusätzlichen
 // Kontext-Objekte, die der Motor für den produktiven Prior braucht
@@ -78,6 +92,8 @@ export function loadCurrentSeasonGames() {
       decision: g.decision, // REG | OT | SO
       sogAllowedHome: sumGoalieShotsAgainst(g, goalieIdsByTeam.get(g.homeTeamId) || new Set()),
       sogAllowedAway: sumGoalieShotsAgainst(g, goalieIdsByTeam.get(g.awayTeamId) || new Set()),
+      goaliesHome: goaliesOfTeam(g, goalieIdsByTeam.get(g.homeTeamId) || new Set()),
+      goaliesAway: goaliesOfTeam(g, goalieIdsByTeam.get(g.awayTeamId) || new Set()),
     })
   }
   games.sort((a, b) => (a.dt < b.dt ? -1 : a.dt > b.dt ? 1 : 0))

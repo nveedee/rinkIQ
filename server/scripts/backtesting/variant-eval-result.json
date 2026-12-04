@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T09:51:17.470Z",
+  "generatedAt": "2026-12-04T22:11:28.661Z",
   "datasets": [
     {
       "label": "historical-core",
@@ -8,7 +8,7 @@
     },
     {
       "label": "2026/27",
-      "n": 180,
+      "n": 184,
       "priorSource": "marketValue"
     }
   ],
@@ -21,7 +21,7 @@
         "historical-core": {
           "overall": {
             "n": 2620,
-            "accuracy": 0.6137,
+            "accuracy": 0.6142,
             "brier": 0.2317,
             "logLoss": 0.6555,
             "ece": 0.0245,
@@ -29,7 +29,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6423,
+            "accuracy": 0.6427,
             "brier": 0.2236,
             "logLoss": 0.6385,
             "ece": 0.0405,
@@ -37,7 +37,7 @@
           },
           "otSo": {
             "n": 540,
-            "accuracy": 0.5037,
+            "accuracy": 0.5046,
             "brier": 0.2627,
             "logLoss": 0.7208,
             "ece": 0.1021,
@@ -46,28 +46,28 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.6556,
+            "n": 184,
+            "accuracy": 0.6667,
             "brier": 0.2199,
-            "logLoss": 0.6308,
-            "ece": 0.0539,
-            "bias": -0.011
+            "logLoss": 0.6309,
+            "ece": 0.0529,
+            "bias": -0.0056
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.6828,
-            "brier": 0.2131,
-            "logLoss": 0.6164,
-            "ece": 0.073,
-            "bias": -0.0283
+            "n": 147,
+            "accuracy": 0.6918,
+            "brier": 0.2132,
+            "logLoss": 0.6167,
+            "ece": 0.0766,
+            "bias": -0.0278
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5429,
-            "brier": 0.2483,
-            "logLoss": 0.6903,
-            "ece": 0.1058,
-            "bias": 0.0606
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2468,
+            "logLoss": 0.6872,
+            "ece": 0.0826,
+            "bias": 0.0826
           }
         }
       }
@@ -93,7 +93,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6389,
+            "accuracy": 0.6387,
             "brier": 0.224,
             "logLoss": 0.6394,
             "ece": 0.0376,
@@ -101,7 +101,7 @@
           },
           "otSo": {
             "n": 540,
-            "accuracy": 0.5019,
+            "accuracy": 0.5028,
             "brier": 0.2634,
             "logLoss": 0.7222,
             "ece": 0.1065,
@@ -110,28 +110,28 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.6611,
-            "brier": 0.2204,
-            "logLoss": 0.6315,
-            "ece": 0.1012,
-            "bias": -0.0172
+            "n": 184,
+            "accuracy": 0.6685,
+            "brier": 0.22,
+            "logLoss": 0.6308,
+            "ece": 0.1087,
+            "bias": -0.0123
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.6897,
+            "n": 147,
+            "accuracy": 0.6939,
             "brier": 0.2132,
-            "logLoss": 0.6162,
-            "ece": 0.105,
-            "bias": -0.0353
+            "logLoss": 0.6164,
+            "ece": 0.11,
+            "bias": -0.035
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5429,
-            "brier": 0.2501,
-            "logLoss": 0.6949,
-            "ece": 0.1359,
-            "bias": 0.0578
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2467,
+            "logLoss": 0.688,
+            "ece": 0.1395,
+            "bias": 0.078
           }
         }
       }
@@ -146,7 +146,7 @@
         "historical-core": {
           "overall": {
             "n": 2620,
-            "accuracy": 0.6134,
+            "accuracy": 0.6143,
             "brier": 0.2317,
             "logLoss": 0.6556,
             "ece": 0.0259,
@@ -154,7 +154,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6418,
+            "accuracy": 0.6425,
             "brier": 0.224,
             "logLoss": 0.6394,
             "ece": 0.0443,
@@ -162,7 +162,7 @@
           },
           "otSo": {
             "n": 540,
-            "accuracy": 0.5037,
+            "accuracy": 0.5056,
             "brier": 0.2616,
             "logLoss": 0.7182,
             "ece": 0.0972,
@@ -171,28 +171,28 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.6556,
+            "n": 184,
+            "accuracy": 0.6667,
             "brier": 0.2205,
-            "logLoss": 0.632,
-            "ece": 0.0577,
-            "bias": -0.0139
+            "logLoss": 0.6321,
+            "ece": 0.0572,
+            "bias": -0.0084
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.6828,
-            "brier": 0.2139,
-            "logLoss": 0.6183,
-            "ece": 0.0768,
-            "bias": -0.0312
+            "n": 147,
+            "accuracy": 0.6918,
+            "brier": 0.214,
+            "logLoss": 0.6185,
+            "ece": 0.0809,
+            "bias": -0.0306
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5429,
-            "brier": 0.2478,
-            "logLoss": 0.6891,
-            "ece": 0.1023,
-            "bias": 0.0578
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2463,
+            "logLoss": 0.6862,
+            "ece": 0.08,
+            "bias": 0.08
           }
         }
       }
@@ -209,7 +209,7 @@
         "historical-core": {
           "overall": {
             "n": 2620,
-            "accuracy": 0.6137,
+            "accuracy": 0.6142,
             "brier": 0.2317,
             "logLoss": 0.6555,
             "ece": 0.0224,
@@ -217,7 +217,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6423,
+            "accuracy": 0.6427,
             "brier": 0.2236,
             "logLoss": 0.6385,
             "ece": 0.0398,
@@ -225,7 +225,7 @@
           },
           "otSo": {
             "n": 540,
-            "accuracy": 0.5037,
+            "accuracy": 0.5046,
             "brier": 0.2626,
             "logLoss": 0.7206,
             "ece": 0.1014,
@@ -234,28 +234,28 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.6556,
+            "n": 184,
+            "accuracy": 0.6667,
             "brier": 0.2204,
-            "logLoss": 0.6318,
-            "ece": 0.0572,
-            "bias": -0.0135
+            "logLoss": 0.6319,
+            "ece": 0.0567,
+            "bias": -0.008
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.6828,
-            "brier": 0.2137,
-            "logLoss": 0.6178,
-            "ece": 0.0764,
-            "bias": -0.0309
+            "n": 147,
+            "accuracy": 0.6918,
+            "brier": 0.2138,
+            "logLoss": 0.6181,
+            "ece": 0.0804,
+            "bias": -0.0303
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5429,
-            "brier": 0.248,
-            "logLoss": 0.6897,
-            "ece": 0.1028,
-            "bias": 0.0583
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2466,
+            "logLoss": 0.6867,
+            "ece": 0.0804,
+            "bias": 0.0804
           }
         }
       }
@@ -273,7 +273,7 @@
         "historical-core": {
           "overall": {
             "n": 2620,
-            "accuracy": 0.6156,
+            "accuracy": 0.6162,
             "brier": 0.2315,
             "logLoss": 0.6551,
             "ece": 0.0215,
@@ -281,7 +281,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6442,
+            "accuracy": 0.6448,
             "brier": 0.2232,
             "logLoss": 0.6377,
             "ece": 0.0422,
@@ -298,28 +298,28 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.6444,
+            "n": 184,
+            "accuracy": 0.6522,
             "brier": 0.2204,
             "logLoss": 0.6316,
-            "ece": 0.0589,
-            "bias": -0.0119
+            "ece": 0.0524,
+            "bias": -0.0064
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.669,
-            "brier": 0.2136,
-            "logLoss": 0.6174,
-            "ece": 0.0692,
-            "bias": -0.0292
+            "n": 147,
+            "accuracy": 0.6735,
+            "brier": 0.2138,
+            "logLoss": 0.6177,
+            "ece": 0.0681,
+            "bias": -0.0286
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5429,
-            "brier": 0.2484,
-            "logLoss": 0.6903,
-            "ece": 0.1308,
-            "bias": 0.0598
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2466,
+            "logLoss": 0.6868,
+            "ece": 0.0985,
+            "bias": 0.0816
           }
         }
       }
@@ -336,7 +336,7 @@
         "historical-core": {
           "overall": {
             "n": 2620,
-            "accuracy": 0.6179,
+            "accuracy": 0.6185,
             "brier": 0.2328,
             "logLoss": 0.658,
             "ece": 0.027,
@@ -344,7 +344,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6423,
+            "accuracy": 0.6437,
             "brier": 0.2243,
             "logLoss": 0.64,
             "ece": 0.0403,
@@ -352,7 +352,7 @@
           },
           "otSo": {
             "n": 540,
-            "accuracy": 0.5241,
+            "accuracy": 0.5214,
             "brier": 0.2655,
             "logLoss": 0.7273,
             "ece": 0.1022,
@@ -361,28 +361,28 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.65,
+            "n": 184,
+            "accuracy": 0.6576,
             "brier": 0.2257,
-            "logLoss": 0.6486,
-            "ece": 0.0478,
-            "bias": -0.0011
+            "logLoss": 0.6485,
+            "ece": 0.0571,
+            "bias": 0.0041
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.669,
-            "brier": 0.2205,
+            "n": 147,
+            "accuracy": 0.6735,
+            "brier": 0.2206,
             "logLoss": 0.6398,
-            "ece": 0.076,
-            "bias": -0.0196
+            "ece": 0.0815,
+            "bias": -0.0193
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5714,
-            "brier": 0.2471,
-            "logLoss": 0.6853,
-            "ece": 0.1004,
-            "bias": 0.0754
+            "n": 37,
+            "accuracy": 0.5946,
+            "brier": 0.246,
+            "logLoss": 0.683,
+            "ece": 0.1087,
+            "bias": 0.0968
           }
         }
       }
@@ -403,7 +403,7 @@
         "historical-core": {
           "overall": {
             "n": 2620,
-            "accuracy": 0.6156,
+            "accuracy": 0.6159,
             "brier": 0.2315,
             "logLoss": 0.6551,
             "ece": 0.0223,
@@ -411,7 +411,7 @@
           },
           "reg": {
             "n": 2080,
-            "accuracy": 0.6442,
+            "accuracy": 0.6448,
             "brier": 0.2232,
             "logLoss": 0.6377,
             "ece": 0.0424,
@@ -419,7 +419,7 @@
           },
           "otSo": {
             "n": 540,
-            "accuracy": 0.5056,
+            "accuracy": 0.5046,
             "brier": 0.2632,
             "logLoss": 0.7221,
             "ece": 0.1018,
@@ -428,28 +428,220 @@
         },
         "2026/27": {
           "overall": {
-            "n": 180,
-            "accuracy": 0.6444,
+            "n": 184,
+            "accuracy": 0.6522,
             "brier": 0.2208,
             "logLoss": 0.6325,
-            "ece": 0.0584,
-            "bias": -0.0143
+            "ece": 0.0519,
+            "bias": -0.0088
           },
           "reg": {
-            "n": 145,
-            "accuracy": 0.669,
-            "brier": 0.2142,
-            "logLoss": 0.6187,
-            "ece": 0.0727,
-            "bias": -0.0316
+            "n": 147,
+            "accuracy": 0.6735,
+            "brier": 0.2143,
+            "logLoss": 0.619,
+            "ece": 0.0715,
+            "bias": -0.031
           },
           "otSo": {
-            "n": 35,
-            "accuracy": 0.5429,
-            "brier": 0.2481,
-            "logLoss": 0.6896,
-            "ece": 0.128,
-            "bias": 0.0575
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2464,
+            "logLoss": 0.6862,
+            "ece": 0.0958,
+            "bias": 0.0795
+          }
+        }
+      }
+    },
+    {
+      "id": "goaliePredicted",
+      "name": "B Starttorhüter prognostiziert (leckfrei, w=6)",
+      "config": {
+        "goalieStarter": {
+          "weight": 6,
+          "mode": "predicted"
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6122,
+            "brier": 0.232,
+            "logLoss": 0.6563,
+            "ece": 0.0253,
+            "bias": -0.0153
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6357,
+            "brier": 0.2241,
+            "logLoss": 0.6395,
+            "ece": 0.0423,
+            "bias": -0.0366
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5213,
+            "brier": 0.2626,
+            "logLoss": 0.7208,
+            "ece": 0.0856,
+            "bias": 0.0669
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 184,
+            "accuracy": 0.663,
+            "brier": 0.2199,
+            "logLoss": 0.631,
+            "ece": 0.0538,
+            "bias": -0.0067
+          },
+          "reg": {
+            "n": 147,
+            "accuracy": 0.6871,
+            "brier": 0.2138,
+            "logLoss": 0.6181,
+            "ece": 0.0778,
+            "bias": -0.029
+          },
+          "otSo": {
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2445,
+            "logLoss": 0.6821,
+            "ece": 0.0817,
+            "bias": 0.0817
+          }
+        }
+      }
+    },
+    {
+      "id": "goalieOracle6",
+      "name": "B Starttorhüter Oracle/Lookahead (w=6)",
+      "config": {
+        "goalieStarter": {
+          "weight": 6,
+          "mode": "oracle"
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6143,
+            "brier": 0.2316,
+            "logLoss": 0.6553,
+            "ece": 0.0197,
+            "bias": -0.0139
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6416,
+            "brier": 0.2233,
+            "logLoss": 0.6379,
+            "ece": 0.0407,
+            "bias": -0.0352
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5093,
+            "brier": 0.2633,
+            "logLoss": 0.7221,
+            "ece": 0.0974,
+            "bias": 0.0683
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 184,
+            "accuracy": 0.6667,
+            "brier": 0.2199,
+            "logLoss": 0.6306,
+            "ece": 0.0531,
+            "bias": -0.0051
+          },
+          "reg": {
+            "n": 147,
+            "accuracy": 0.6918,
+            "brier": 0.2133,
+            "logLoss": 0.6167,
+            "ece": 0.0768,
+            "bias": -0.0271
+          },
+          "otSo": {
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.246,
+            "logLoss": 0.6858,
+            "ece": 0.096,
+            "bias": 0.0822
+          }
+        }
+      }
+    },
+    {
+      "id": "goalieOracle8",
+      "name": "B Starttorhüter Oracle/Lookahead (w=8)",
+      "config": {
+        "goalieStarter": {
+          "weight": 8,
+          "mode": "oracle"
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6134,
+            "brier": 0.2316,
+            "logLoss": 0.6553,
+            "ece": 0.0177,
+            "bias": -0.0136
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6408,
+            "brier": 0.2233,
+            "logLoss": 0.6379,
+            "ece": 0.0405,
+            "bias": -0.035
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5074,
+            "brier": 0.2636,
+            "logLoss": 0.7227,
+            "ece": 0.1019,
+            "bias": 0.0688
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 184,
+            "accuracy": 0.6721,
+            "brier": 0.2198,
+            "logLoss": 0.6305,
+            "ece": 0.0585,
+            "bias": -0.0049
+          },
+          "reg": {
+            "n": 147,
+            "accuracy": 0.6986,
+            "brier": 0.2133,
+            "logLoss": 0.6167,
+            "ece": 0.0836,
+            "bias": -0.0268
+          },
+          "otSo": {
+            "n": 37,
+            "accuracy": 0.5676,
+            "brier": 0.2458,
+            "logLoss": 0.6853,
+            "ece": 0.0958,
+            "bias": 0.0821
           }
         }
       }
@@ -470,13 +662,13 @@
           "pctBetter": 0.05
         },
         "2026/27": {
-          "n": 180,
-          "brierDelta": 0.00042,
+          "n": 184,
+          "brierDelta": 0.00001,
           "ci95": [
-            -0.00348,
-            0.00469
+            -0.00396,
+            0.00418
           ],
-          "pctBetter": 0.422
+          "pctBetter": 0.527
         }
       },
       "betterOnBothDatasets": false
@@ -495,13 +687,13 @@
           "pctBetter": 0.246
         },
         "2026/27": {
-          "n": 180,
-          "brierDelta": 0.00055,
+          "n": 184,
+          "brierDelta": 0.00056,
           "ci95": [
-            -0.00016,
-            0.00115
+            -0.00007,
+            0.00121
           ],
-          "pctBetter": 0.06
+          "pctBetter": 0.039
         }
       },
       "betterOnBothDatasets": false
@@ -520,13 +712,13 @@
           "pctBetter": 0.674
         },
         "2026/27": {
-          "n": 180,
-          "brierDelta": 0.00044,
+          "n": 184,
+          "brierDelta": 0.00045,
           "ci95": [
-            -0.00021,
-            0.001
+            -0.00012,
+            0.00102
           ],
-          "pctBetter": 0.083
+          "pctBetter": 0.057
         }
       },
       "betterOnBothDatasets": false
@@ -545,13 +737,13 @@
           "pctBetter": 0.892
         },
         "2026/27": {
-          "n": 180,
-          "brierDelta": 0.00045,
+          "n": 184,
+          "brierDelta": 0.00044,
           "ci95": [
-            -0.0006,
-            0.00149
+            -0.00062,
+            0.00152
           ],
-          "pctBetter": 0.189
+          "pctBetter": 0.211
         }
       },
       "betterOnBothDatasets": false
@@ -570,11 +762,11 @@
           "pctBetter": 0.003
         },
         "2026/27": {
-          "n": 180,
-          "brierDelta": 0.00577,
+          "n": 184,
+          "brierDelta": 0.00573,
           "ci95": [
-            -0.00043,
-            0.01264
+            -0.00051,
+            0.01263
           ],
           "pctBetter": 0.037
         }
@@ -595,13 +787,88 @@
           "pctBetter": 0.886
         },
         "2026/27": {
-          "n": 180,
+          "n": 184,
           "brierDelta": 0.00083,
           "ci95": [
-            0.00003,
-            0.0016
+            0.00002,
+            0.00163
           ],
-          "pctBetter": 0.022
+          "pctBetter": 0.021
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "goaliePredicted",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": 0.00034,
+          "ci95": [
+            -0.00011,
+            0.00081
+          ],
+          "pctBetter": 0.08
+        },
+        "2026/27": {
+          "n": 184,
+          "brierDelta": -0.00001,
+          "ci95": [
+            -0.00152,
+            0.00145
+          ],
+          "pctBetter": 0.515
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "goalieOracle6",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": -0.00008,
+          "ci95": [
+            -0.00059,
+            0.0004
+          ],
+          "pctBetter": 0.636
+        },
+        "2026/27": {
+          "n": 184,
+          "brierDelta": -0.00009,
+          "ci95": [
+            -0.00097,
+            0.0008
+          ],
+          "pctBetter": 0.593
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "goalieOracle8",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": -0.00004,
+          "ci95": [
+            -0.00072,
+            0.00059
+          ],
+          "pctBetter": 0.57
+        },
+        "2026/27": {
+          "n": 184,
+          "brierDelta": -0.0001,
+          "ci95": [
+            -0.00128,
+            0.00109
+          ],
+          "pctBetter": 0.58
         }
       },
       "betterOnBothDatasets": false
@@ -612,7 +879,7 @@
     "baselineThis": {
       "brier": 0.2317,
       "logLoss": 0.6555,
-      "accuracy": 0.6137,
+      "accuracy": 0.6142,
       "ece": 0.0245,
       "n": 2620
     },

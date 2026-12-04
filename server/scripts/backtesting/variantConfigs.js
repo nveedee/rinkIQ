@@ -49,4 +49,22 @@ export const VARIANTS = [
     name: '3 Kombination (kBoost N=15 f=1.5 + adaptive Tore k=20, bester Versuch)',
     config: { kBoost: { firstN: 15, factor: 1.5 }, adaptiveGoals: { k: 20 } },
   },
+  // --- Schritt B: Starttorhüter. Grid-bester Gewichtspunkt je Modus (Sweep
+  // 2026-12-04). 'predicted' = leckfrei/deployfähig; 'oracle' = tatsächlicher
+  // Starter (Lookahead, nur als Obergrenze). KEINE Produktivübernahme. ---
+  {
+    id: 'goaliePredicted',
+    name: 'B Starttorhüter prognostiziert (leckfrei, w=6)',
+    config: { goalieStarter: { weight: 6, mode: 'predicted' } },
+  },
+  {
+    id: 'goalieOracle6',
+    name: 'B Starttorhüter Oracle/Lookahead (w=6)',
+    config: { goalieStarter: { weight: 6, mode: 'oracle' } },
+  },
+  {
+    id: 'goalieOracle8',
+    name: 'B Starttorhüter Oracle/Lookahead (w=8)',
+    config: { goalieStarter: { weight: 8, mode: 'oracle' } },
+  },
 ]

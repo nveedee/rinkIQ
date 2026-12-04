@@ -49,6 +49,24 @@ function sumShotsAgainst(goalieEntries) {
   return goalieEntries.reduce((s, g) => s + num(g.saves) + num(g.goalsAgainst), 0)
 }
 
+// "MM:SS" -> Sekunden (für die Starter-Bestimmung: der Torhüter mit der
+// meisten Eiszeit begann das Spiel).
+function parseMmss(s) {
+  if (typeof s !== 'string') return 0
+  const [mm, ss] = s.split(':')
+  return num(mm) * 60 + num(ss)
+}
+
+// Normalisiert die Torhüter-Einträge eines Teams in einem Spiel zu
+// { key, saves, ga, sec }. key = teamId|Name (teamintern eindeutig). Wird für
+// die goalieStarter-Variante (variantEngine.js) genutzt - Starter = max sec.
+function mapGoalies(entries, teamId) {
+  if (!Array.isArray(entries)) return []
+  return entries
+    .map((g) => ({ key: `${teamId}|${g.player}`, saves: num(g.saves), ga: num(g.goalsAgainst), sec: parseMmss(g.secondsPlayed) }))
+    .filter((g) => g.saves + g.ga > 0 || g.sec > 0)
+}
+
 // Lädt alle 9 Archiv-Saisons, gibt ein flaches, chronologisch sortiertes
 // Array zurück. Jedes Element trägt eine STABILE, eindeutige `id` (für die
 // ELO-History-Verknüpfung, siehe predictors.js) sowie alle Felder, die vor
@@ -85,6 +103,9 @@ export function loadHistoricalGames() {
         // GEGEN dieses Team abgegeben wurden -> "SOG allowed" dieses Teams.
         sogAllowedHome: sumShotsAgainst(g.goalies && g.goalies.home),
         sogAllowedAway: sumShotsAgainst(g.goalies && g.goalies.away),
+        // Torhüter-Einzeldaten je Team (für die goalieStarter-Variante).
+        goaliesHome: mapGoalies(g.goalies && g.goalies.home, g.homeTeam.sihfId),
+        goaliesAway: mapGoalies(g.goalies && g.goalies.away, g.awayTeam.sihfId),
       })
     }
   }
