@@ -6,35 +6,40 @@ import { capturePageview } from './analytics.js'
 import { ToastHost } from './components/ui.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 
-import Dashboard from './pages/Dashboard.jsx'
-import PublicDashboard from './pages/PublicDashboard.jsx'
-import Standings from './pages/Standings.jsx'
-import EloRanking from './pages/EloRanking.jsx'
-import PowerRankings from './pages/PowerRankings.jsx'
-import PlayoffOdds from './pages/PlayoffOdds.jsx'
-import PublicPlayoffOdds from './pages/PublicPlayoffOdds.jsx'
-import Postseason from './pages/Postseason.jsx'
-import Goalies from './pages/Goalies.jsx'
-import HeadToHead from './pages/HeadToHead.jsx'
-import Teams from './pages/Teams.jsx'
-import TeamDetail from './pages/TeamDetail.jsx'
-import PlayerDetail from './pages/PlayerDetail.jsx'
-import Schedule from './pages/Schedule.jsx'
-import PlayerRankings from './pages/PlayerRankings.jsx'
-import Topscorers from './pages/Topscorers.jsx'
-import FairOdds from './pages/FairOdds.jsx'
-import Settings from './pages/Settings.jsx'
-import ModelPerformance from './pages/ModelPerformance.jsx'
-import Backtesting from './pages/Backtesting.jsx'
-import FanAnalytics from './pages/FanAnalytics.jsx'
-import MatchupDetail from './pages/MatchupDetail.jsx'
-import Login from './pages/Login.jsx'
-import AdminDashboard from './pages/admin/AdminDashboard.jsx'
-import SystemStatus from './pages/admin/SystemStatus.jsx'
-import Impressum from './pages/legal/Impressum.jsx'
-import Datenschutz from './pages/legal/Datenschutz.jsx'
-import Nutzungsbedingungen from './pages/legal/Nutzungsbedingungen.jsx'
-import QuellenMethodik from './pages/legal/QuellenMethodik.jsx'
+// Route-Seiten per React.lazy() (BUG-09): jede Seite landet in einem eigenen
+// Vite-Chunk und wird erst beim Navigieren geladen, statt im initialen Bundle.
+// Das Shell-Gerüst (Header/Nav/Footer/Toast) bleibt statisch importiert, damit
+// es ohne Netzwerk-Roundtrip sofort rendert; der Inhalt lädt unter einem
+// Suspense-Fallback.
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const PublicDashboard = lazy(() => import('./pages/PublicDashboard.jsx'))
+const Standings = lazy(() => import('./pages/Standings.jsx'))
+const EloRanking = lazy(() => import('./pages/EloRanking.jsx'))
+const PowerRankings = lazy(() => import('./pages/PowerRankings.jsx'))
+const PlayoffOdds = lazy(() => import('./pages/PlayoffOdds.jsx'))
+const PublicPlayoffOdds = lazy(() => import('./pages/PublicPlayoffOdds.jsx'))
+const Postseason = lazy(() => import('./pages/Postseason.jsx'))
+const Goalies = lazy(() => import('./pages/Goalies.jsx'))
+const HeadToHead = lazy(() => import('./pages/HeadToHead.jsx'))
+const Teams = lazy(() => import('./pages/Teams.jsx'))
+const TeamDetail = lazy(() => import('./pages/TeamDetail.jsx'))
+const PlayerDetail = lazy(() => import('./pages/PlayerDetail.jsx'))
+const Schedule = lazy(() => import('./pages/Schedule.jsx'))
+const PlayerRankings = lazy(() => import('./pages/PlayerRankings.jsx'))
+const Topscorers = lazy(() => import('./pages/Topscorers.jsx'))
+const FairOdds = lazy(() => import('./pages/FairOdds.jsx'))
+const Settings = lazy(() => import('./pages/Settings.jsx'))
+const ModelPerformance = lazy(() => import('./pages/ModelPerformance.jsx'))
+const Backtesting = lazy(() => import('./pages/Backtesting.jsx'))
+const FanAnalytics = lazy(() => import('./pages/FanAnalytics.jsx'))
+const MatchupDetail = lazy(() => import('./pages/MatchupDetail.jsx'))
+const Login = lazy(() => import('./pages/Login.jsx'))
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard.jsx'))
+const SystemStatus = lazy(() => import('./pages/admin/SystemStatus.jsx'))
+const Impressum = lazy(() => import('./pages/legal/Impressum.jsx'))
+const Datenschutz = lazy(() => import('./pages/legal/Datenschutz.jsx'))
+const Nutzungsbedingungen = lazy(() => import('./pages/legal/Nutzungsbedingungen.jsx'))
+const QuellenMethodik = lazy(() => import('./pages/legal/QuellenMethodik.jsx'))
 import SyncStatus from './components/SyncStatus.jsx'
 import Footer from './components/Footer.jsx'
 // DEV-ONLY: Live-Replay-Testseite (siehe DevLiveReplay.jsx-Kopfkommentar) -
@@ -176,6 +181,7 @@ function AppRoutes() {
   const location = useLocation()
   return (
     <ErrorBoundary resetKey={location.pathname}>
+      <Suspense fallback={<div className="muted">Lädt…</div>}>
       <Routes>
         {/* Start: Admin sieht das volle Dashboard, Besucher die Public-Startseite */}
         <Route path="/" element={isAdmin ? <Dashboard /> : <PublicDashboard />} />
@@ -218,10 +224,11 @@ function AppRoutes() {
         <Route path="/admin/system" element={<RequireAdmin><SystemStatus /></RequireAdmin>} />
 
         {import.meta.env.DEV && (
-          <Route path="/dev/live-replay" element={<Suspense fallback={<div className="muted">Lädt…</div>}><DevLiveReplay /></Suspense>} />
+          <Route path="/dev/live-replay" element={<DevLiveReplay />} />
         )}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </ErrorBoundary>
   )
 }
@@ -293,9 +300,11 @@ export default function App() {
     return <div className="app"><main className="main"><div className="muted">Lädt…</div></main></div>
   }
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/*" element={<AppShell />} />
-    </Routes>
+    <Suspense fallback={<div className="app"><main className="main"><div className="muted">Lädt…</div></main></div>}>
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/*" element={<AppShell />} />
+      </Routes>
+    </Suspense>
   )
 }
