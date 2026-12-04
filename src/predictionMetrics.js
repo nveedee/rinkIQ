@@ -391,6 +391,19 @@ export function computeSegments(rows) {
   }
 }
 
+// Wilson-Score-Intervall für einen Anteil (k Erfolge aus n), Default 95%
+// (z = 1.96). Robust bei kleinem n und bei p = 0 oder 1 (im Gegensatz zum
+// Normalapprox-SE, der dort fälschlich 0 wird). Gibt {low, high} in [0,1].
+export function wilsonInterval(k, n, z = 1.96) {
+  if (!n || n <= 0) return { low: 0, high: 1 }
+  const p = k / n
+  const z2 = z * z
+  const denom = 1 + z2 / n
+  const center = (p + z2 / (2 * n)) / denom
+  const half = (z / denom) * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))
+  return { low: Math.max(0, center - half), high: Math.min(1, center + half) }
+}
+
 // Team-Analyse: pro Team getrennt Heim/Auswärts, jeweils aus der Sicht
 // DIESES Teams (eigene Sieg-Wahrscheinlichkeit vs. eigener tatsächlicher
 // Sieg) - bewusst nicht einfach die Heim-Perspektive wiederverwendet, da ein
@@ -411,15 +424,17 @@ export function computeTeamStats(rows, minGames = 5) {
     const correct = entries.filter((e) => (e.p >= 0.5) === e.won).length
     const brier = entries.reduce((s, e) => s + (e.p - (e.won ? 1 : 0)) ** 2, 0) / n
     const avgPredicted = entries.reduce((s, e) => s + e.p, 0) / n
-    const actualRate = entries.reduce((s, e) => s + (e.won ? 1 : 0), 0) / n
-    // Standardfehler der beobachteten Siegquote (Binomial): sqrt(p(1-p)/n) -
-    // ein grobes Mass für die Aussagekraft der Zelle. `notable` markiert Zellen,
-    // deren Prognose-Ist-Differenz grösser als 2 SE ist UND n >= minGames
-    // (einzelner, unkorrigierter Hinweis - KEIN multiple-comparison-korrigierter
-    // Signifikanztest; bei vielen Zellen sind Einzel-Ausreisser erwartbar).
-    const se = Math.sqrt(Math.max(actualRate * (1 - actualRate), 0) / n)
-    const notable = n >= minGames && se > 0 && Math.abs(avgPredicted - actualRate) > 2 * se
-    return { n, accuracy: correct / n, brier, avgPredicted, actualRate, se, notable, lowSample: n < minGames }
+    const wins = entries.reduce((s, e) => s + (e.won ? 1 : 0), 0)
+    const actualRate = wins / n
+    // Wilson-Score-Intervall (95%) für die beobachtete Siegquote statt eines
+    // symmetrischen ±SE (BUG-05): bei n klein oder p nahe 0/1 ist das Wilson-
+    // Intervall deutlich ehrlicher (es wird bei 0%/100% NICHT zu ±0, sondern
+    // bleibt breit). `notable` markiert Zellen, deren Ø-Prognose AUSSERHALB des
+    // Intervalls liegt UND n >= minGames (einzelner, unkorrigierter Hinweis -
+    // KEIN multiple-comparison-korrigierter Signifikanztest).
+    const { low: ciLow, high: ciHigh } = wilsonInterval(wins, n)
+    const notable = n >= minGames && (avgPredicted < ciLow || avgPredicted > ciHigh)
+    return { n, accuracy: correct / n, brier, avgPredicted, actualRate, ciLow, ciHigh, notable, lowSample: n < minGames }
   }
   const out = {}
   for (const [teamId, v] of byTeam) out[teamId] = { home: summarize(v.home), away: summarize(v.away) }

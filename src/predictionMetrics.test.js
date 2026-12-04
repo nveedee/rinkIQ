@@ -13,6 +13,7 @@ import {
   computeAccuracy,
   computeFavoriteWinRate,
   countPickEm,
+  wilsonInterval,
 } from './predictionMetrics.js'
 
 test('BUG-04: 50.0%-Spiele zählen nicht in Accuracy/Favoriten-Quote, Anzahl ausweisbar', () => {
@@ -132,15 +133,31 @@ test('computeBrierSkillScore: invertiertes Modell -> BSS < 0, leer -> null', () 
   assert.ok(computeBrierSkillScore(rows).bss < 0)
 })
 
-test('computeTeamStats: Standardfehler und notable-Flag pro Zelle', () => {
+test('computeTeamStats: Wilson-Intervall und notable-Flag pro Zelle', () => {
   // 6 Heimspiele Team A, Prognose 80% Heimsieg, aber nur 1/6 gewonnen.
   const rows = [true, false, false, false, false, false].map((w) => homeRow(0.8, w))
   const s = computeTeamStats(rows).A.home
   assert.equal(s.n, 6)
   assert.ok(Math.abs(s.actualRate - 1 / 6) < 1e-9)
-  const expectedSe = Math.sqrt((1 / 6) * (5 / 6) / 6)
-  assert.ok(Math.abs(s.se - expectedSe) < 1e-9)
-  assert.equal(s.notable, true) // |0.8 - 0.167| = 0.63 > 2*SE
+  // Wilson-95%-Intervall für 1/6: ca. [0.030, 0.564]; Ø-Prognose 0.8 liegt darüber.
+  const { low, high } = wilsonInterval(1, 6)
+  assert.ok(Math.abs(s.ciLow - low) < 1e-9 && Math.abs(s.ciHigh - high) < 1e-9)
+  assert.ok(s.ciLow > 0 && s.ciHigh < 1, 'Intervall ist nicht entartet')
+  assert.equal(s.notable, true) // 0.8 liegt ausserhalb des Intervalls
+})
+
+test('BUG-05: Wilson-Intervall ist bei 0%/100% NICHT entartet (kein ±0)', () => {
+  // ZSC-Fall: 12/12 auswärts gewonnen -> actualRate 100%, früher ±0pp.
+  const perfect = Array.from({ length: 12 }, () => homeRow(0.7, true))
+  const s = computeTeamStats(perfect).A.home
+  assert.equal(s.actualRate, 1)
+  assert.ok(s.ciLow < 1, 'untere Grenze < 100% statt entartetem ±0')
+  assert.ok(s.ciHigh <= 1)
+  // 0 Siege aus n: obere Grenze > 0
+  const none = Array.from({ length: 12 }, () => homeRow(0.7, false))
+  const s0 = computeTeamStats(none).A.home
+  assert.equal(s0.actualRate, 0)
+  assert.ok(s0.ciHigh > 0)
 })
 
 test('computeTeamStats: kleine, gut kalibrierte Zelle ist nicht notable', () => {

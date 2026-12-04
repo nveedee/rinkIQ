@@ -404,9 +404,10 @@ export default function ModelPerformance() {
               </table>
             </div>
             <div className="muted card-pad" style={{ fontSize: 11, paddingTop: 0 }}>
-              „gering" = weniger als 5 Spiele, Aussagekraft entsprechend eingeschränkt. „tats."-Spalte zeigt die beobachtete Siegquote ± Standardfehler
-              (√(p(1−p)/n)) als grobes Aussagekraftsmass. ⚠︎ = Prognose−Ist &gt; 2 SE in dieser Zelle - ein einzelner, NICHT multiple-comparison-korrigierter
-              Hinweis; bei vielen Zellen sind solche Ausreisser erwartbar (vgl. Health-Report: nach Holm-Korrektur keine Team-Zelle signifikant).
+              „gering" = weniger als 5 Spiele, Aussagekraft entsprechend eingeschränkt. „tats."-Spalte zeigt die beobachtete Siegquote mit 95%-Wilson-
+              Konfidenzintervall [low–high] (robust auch bei 0%/100% und kleinem n, anders als ein symmetrischer ±Standardfehler). ⚠︎ = Ø-Prognose liegt
+              ausserhalb dieses Intervalls - ein einzelner, NICHT multiple-comparison-korrigierter Hinweis; bei vielen Zellen sind solche Ausreisser
+              erwartbar (vgl. Health-Report: nach Holm-Korrektur keine Team-Zelle signifikant).
             </div>
           </div>
 
@@ -556,8 +557,12 @@ function TeamSplitCells({ s }) {
       <td className="num">{fmtPct(s.avgPredicted)}</td>
       <td className="num" style={s.notable ? { color: 'var(--warn)', fontWeight: 700 } : undefined}>
         {fmtPct(s.actualRate)}
-        {s.se != null && <span className="muted" style={{ marginLeft: 4, fontSize: 10 }}>±{(s.se * 100).toFixed(0)}pp</span>}
-        {s.notable && <span title="Prognose − Ist > 2 Standardfehler (einzelner, nicht multiple-comparison-korrigierter Hinweis)" style={{ marginLeft: 3 }}>⚠︎</span>}
+        {s.ciLow != null && s.ciHigh != null && (
+          <span className="muted" style={{ marginLeft: 4, fontSize: 10 }} title="95%-Wilson-Konfidenzintervall der beobachteten Siegquote">
+            [{(s.ciLow * 100).toFixed(0)}–{(s.ciHigh * 100).toFixed(0)}%]
+          </span>
+        )}
+        {s.notable && <span title="Ø-Prognose liegt ausserhalb des 95%-Wilson-Intervalls (einzelner, nicht multiple-comparison-korrigierter Hinweis)" style={{ marginLeft: 3 }}>⚠︎</span>}
       </td>
     </>
   )
