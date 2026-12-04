@@ -9,7 +9,23 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fmtSec, fmtPct, fmtNum, fmtChf, plusMinusStr } from './stats.js'
+import { fmtSec, fmtPct, fmtNum, fmtChf, plusMinusStr, computeBoxscoreCoverage } from './stats.js'
+
+test('BUG-01: computeBoxscoreCoverage erkennt unvollständige Boxscore-Abdeckung', () => {
+  const g = (id, ps) => ({ id, status: 'final', homeTeamId: 'H', awayTeamId: 'A', homeGoals: 2, awayGoals: 1, decision: 'REG', playerStats: ps })
+  const withBox = g('1', [{ playerId: 'p1', sog: 3 }])          // kanonisches sog -> Boxscore vorhanden
+  const nlOnly = g('2', [{ playerId: 'p2', shotsOnGoalNl: 3, points: 1 }]) // nur NL-Felder -> kein Boxscore
+  const scheduled = { id: '3', status: 'scheduled', playerStats: [] }
+
+  const cov = computeBoxscoreCoverage([withBox, nlOnly, scheduled])
+  assert.equal(cov.total, 2)          // nur final-Spiele zählen
+  assert.equal(cov.withBoxscore, 1)
+  assert.equal(cov.complete, false)
+
+  const full = computeBoxscoreCoverage([withBox])
+  assert.equal(full.complete, true)
+  assert.deepEqual(computeBoxscoreCoverage([]), { total: 0, withBoxscore: 0, complete: false })
+})
 
 test('fmtSec: rundet niemals auf ":60" hoch (Regressionstest für den 8:60-Bug)', () => {
   // v = 539.6s -> vorher: m=floor(8.993)=8, s=round(59.6)=60 -> "8:60" (Bug).

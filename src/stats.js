@@ -212,6 +212,20 @@ function num(v) {
   return Number.isFinite(n) ? n : 0
 }
 
+// Boxscore-Abdeckung: Anteil der final-Spiele mit SPIELBASIERTEM Boxscore
+// (kanonische Felder sog/toiSec aus dem SIHF-Detail-Sync, die computePlayerStats
+// für SOG/TOI und die Torhüter-Bilanz braucht). Liegt sie < 100%, sind diese
+// Werte systematisch untertrieben (manche Spiele fehlen) und im UI als
+// "unvollständig" zu kennzeichnen - siehe BUG-01. Tore/Assists/Punkte kommen
+// aus apiStats und sind davon NICHT betroffen.
+export function computeBoxscoreCoverage(games) {
+  const finals = (games || []).filter(isFinalGame)
+  const withBoxscore = finals.filter((g) =>
+    (g.playerStats || []).some((s) => typeof s.sog === 'number' || typeof s.toiSec === 'number')
+  ).length
+  return { total: finals.length, withBoxscore, complete: finals.length > 0 && withBoxscore === finals.length }
+}
+
 export function fmtPct(v) {
   if (v == null) return '–'
   return (v * 100).toFixed(1) + '%'
