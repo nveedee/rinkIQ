@@ -31,7 +31,7 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
    - [x] c) **Teamspezifischer Heimvorteil:** Liga-Heimvorteil + Team-Offset, mit starker Bayes-Shrinkage Richtung Liga-Mittel (Prior aus historischen Saisons).
    - [x] d) **Adaptive Tor-Erwartung:** Nur als Variante hinter einem Flag testen. Die statische Kalibrierung ist eine bewusste Designentscheidung und bleibt Default, ausser die Variante ist auf beiden Datensätzen klar besser (CI ohne 0). Liga-Torniveau = Mix aus historisch (5.58) und laufender Saison, w = n_games/(n_games + k), k per Walk-Forward.
    - [x] e) **OT-Wahrscheinlichkeit:** P(OT) explizit aus der Simulation ausgeben und auswerten (Brier auf das OT-Ereignis). Siegwahrscheinlichkeiten in OT/SO Richtung 50% ziehen, falls das walk-forward besser abschneidet.
-- [ ] **4. Ergebnis-Tabelle:** Baseline gegen jede Variante gegen die beste Kombination, historisch und 2026/27 getrennt, Bootstrap-CI (1000 Resamples, gepaart) für die Brier-Differenz. Eine Verbesserung gilt nur, wenn sie auf beiden Datensätzen besser ist.
+- [x] **4. Ergebnis-Tabelle:** Baseline gegen jede Variante gegen die beste Kombination, historisch und 2026/27 getrennt, Bootstrap-CI (1000 Resamples, gepaart) für die Brier-Differenz. Eine Verbesserung gilt nur, wenn sie auf beiden Datensätzen besser ist.
 - [ ] **5. Neue Modellversion** mit der besten Kombination (z.B. `...+recal+kboost-v2`). Bestehende Snapshots NICHT überschreiben. Wenn keine Variante besteht: keine neue Version, nur dokumentieren.
 - [ ] **6. Shadow-Mode:** Die neue Version für alle kommenden Spiele parallel zur Produktivversion speichern. Im Model-Performance-Dashboard eine Sektion «Shadow-Vergleich» ergänzen: gleiche Spiele, beide Versionen, Brier-Differenz mit CI.
 - [ ] **7. Dashboard:**
@@ -88,4 +88,20 @@ Hake erledigte Schritte hier direkt ab (`[x]`) und notiere unter «Log» die gew
   | teamHomeAdv | k=80 | +0.0011 | +0.0058 | nein |
 
 - **Ergebnis: KEINE Variante senkt den Brier auf beiden Datensätzen.** recal/otShrink/teamHomeAdv verschlechtern beide; adaptiveGoals ≈ 0 (statische Kalibrierung bestätigt); kBoost minimal besser historisch, aber schlechter 2026/27. Deckt sich mit Health-Report (Modell gesund, Abweichungen Rauschen) und dem Design-Entscheid [[goal-calibration-static-by-design]]. Beste Kombination = Baseline (keine Änderung). Best-Versuch-Configs bleiben in `variantConfigs.js` nur für die formale Bootstrap-Bewertung (Schritt 4).
+
+### Schritt 4 – Ergebnis-Tabelle + paired Brier-Bootstrap (2026-12-04)
+Baseline-Brier: historical-core **0.2317**, 2026/27 **0.2199**. ΔBrier vs Baseline (negativ = besser), paired Bootstrap 1000 Resamples, 95%-CI je Datensatz (Volltabelle inkl. REG/OT-SO in `variant-eval-result.json`):
+
+| Variante | hist Δ | hist CI95 | 2026/27 Δ | 2026/27 CI95 | besser auf beiden? |
+|---|---|---|---|---|---|
+| recal | +0.00045 | [−0.0001, +0.0010] | +0.00042 | [−0.0035, +0.0047] | nein |
+| otShrink | +0.00006 | [−0.0001, +0.0002] | +0.00055 | [−0.0002, +0.0012] | nein |
+| adaptiveGoals | −0.00002 | [−0.0001, +0.0001] | +0.00044 | [−0.0002, +0.0010] | nein |
+| kBoost | −0.00018 | [−0.0005, +0.0001] | +0.00045 | [−0.0006, +0.0015] | nein |
+| teamHomeAdv | +0.00114 | **[+0.0003, +0.0020]** | +0.00577 | [−0.0004, +0.0126] | nein (hist. signifikant schlechter) |
+| combo (kBoost+adaptiveGoals) | −0.00020 | [−0.0005, +0.0001] | +0.00083 | **[+0.00003, +0.0016]** | nein (2026/27 signifikant schlechter) |
+
+- **Keine Variante ist robust besser** (kein CI schliesst 0 auf der besseren Seite auf beiden Datensätzen aus). Die einzigen CI, die 0 ausschliessen, zeigen eine **Verschlechterung** (teamHomeAdv historisch, combo 2026/27). recal treibt zudem die 2026/27-ECE auf 0.10 (überfittet die verrauschte Steigung 1.57).
+- **Entscheidung:** Baseline bleibt. Schritt 5 ⇒ **keine neue Produktivversion**, nur dokumentieren.
+- **Halt vor Schritt 5** (so vereinbart: Durchlaufen bis Varianten-Ergebnis). Schritte 5–7 (neue Version/Shadow/Dashboard) offen.
  

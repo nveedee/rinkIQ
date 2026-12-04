@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T09:42:45.937Z",
+  "generatedAt": "2026-12-04T09:51:17.470Z",
   "datasets": [
     {
       "label": "historical-core",
@@ -71,9 +71,542 @@
           }
         }
       }
+    },
+    {
+      "id": "recal",
+      "name": "3a Recalibration (bester Versuch λ=0.5, minN=60)",
+      "config": {
+        "recal": {
+          "lambda": 0.5,
+          "minN": 60
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6107,
+            "brier": 0.2321,
+            "logLoss": 0.6565,
+            "ece": 0.0204,
+            "bias": -0.0122
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6389,
+            "brier": 0.224,
+            "logLoss": 0.6394,
+            "ece": 0.0376,
+            "bias": -0.0334
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5019,
+            "brier": 0.2634,
+            "logLoss": 0.7222,
+            "ece": 0.1065,
+            "bias": 0.0695
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.6611,
+            "brier": 0.2204,
+            "logLoss": 0.6315,
+            "ece": 0.1012,
+            "bias": -0.0172
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.6897,
+            "brier": 0.2132,
+            "logLoss": 0.6162,
+            "ece": 0.105,
+            "bias": -0.0353
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5429,
+            "brier": 0.2501,
+            "logLoss": 0.6949,
+            "ece": 0.1359,
+            "bias": 0.0578
+          }
+        }
+      }
+    },
+    {
+      "id": "otShrink",
+      "name": "3e OT-Shrink (bester Versuch s=0.2)",
+      "config": {
+        "otShrink": 0.2
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6134,
+            "brier": 0.2317,
+            "logLoss": 0.6556,
+            "ece": 0.0259,
+            "bias": -0.0175
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6418,
+            "brier": 0.224,
+            "logLoss": 0.6394,
+            "ece": 0.0443,
+            "bias": -0.0386
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5037,
+            "brier": 0.2616,
+            "logLoss": 0.7182,
+            "ece": 0.0972,
+            "bias": 0.0641
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.6556,
+            "brier": 0.2205,
+            "logLoss": 0.632,
+            "ece": 0.0577,
+            "bias": -0.0139
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.6828,
+            "brier": 0.2139,
+            "logLoss": 0.6183,
+            "ece": 0.0768,
+            "bias": -0.0312
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5429,
+            "brier": 0.2478,
+            "logLoss": 0.6891,
+            "ece": 0.1023,
+            "bias": 0.0578
+          }
+        }
+      }
+    },
+    {
+      "id": "adaptiveGoals",
+      "name": "3d Adaptive Tore (bester Versuch k=20)",
+      "config": {
+        "adaptiveGoals": {
+          "k": 20
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6137,
+            "brier": 0.2317,
+            "logLoss": 0.6555,
+            "ece": 0.0224,
+            "bias": -0.0147
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6423,
+            "brier": 0.2236,
+            "logLoss": 0.6385,
+            "ece": 0.0398,
+            "bias": -0.0358
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5037,
+            "brier": 0.2626,
+            "logLoss": 0.7206,
+            "ece": 0.1014,
+            "bias": 0.0669
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.6556,
+            "brier": 0.2204,
+            "logLoss": 0.6318,
+            "ece": 0.0572,
+            "bias": -0.0135
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.6828,
+            "brier": 0.2137,
+            "logLoss": 0.6178,
+            "ece": 0.0764,
+            "bias": -0.0309
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5429,
+            "brier": 0.248,
+            "logLoss": 0.6897,
+            "ece": 0.1028,
+            "bias": 0.0583
+          }
+        }
+      }
+    },
+    {
+      "id": "kBoost",
+      "name": "3b ELO-K-Boost (bester Versuch N=15, f=1.5)",
+      "config": {
+        "kBoost": {
+          "firstN": 15,
+          "factor": 1.5
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6156,
+            "brier": 0.2315,
+            "logLoss": 0.6551,
+            "ece": 0.0215,
+            "bias": -0.0153
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6442,
+            "brier": 0.2232,
+            "logLoss": 0.6377,
+            "ece": 0.0422,
+            "bias": -0.0365
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5056,
+            "brier": 0.2633,
+            "logLoss": 0.7222,
+            "ece": 0.1018,
+            "bias": 0.0662
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.6444,
+            "brier": 0.2204,
+            "logLoss": 0.6316,
+            "ece": 0.0589,
+            "bias": -0.0119
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.669,
+            "brier": 0.2136,
+            "logLoss": 0.6174,
+            "ece": 0.0692,
+            "bias": -0.0292
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5429,
+            "brier": 0.2484,
+            "logLoss": 0.6903,
+            "ece": 0.1308,
+            "bias": 0.0598
+          }
+        }
+      }
+    },
+    {
+      "id": "teamHomeAdv",
+      "name": "3c Teamspezifischer Heimvorteil (bester Versuch k=80)",
+      "config": {
+        "teamHomeAdv": {
+          "k": 80
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6179,
+            "brier": 0.2328,
+            "logLoss": 0.658,
+            "ece": 0.027,
+            "bias": -0.0136
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6423,
+            "brier": 0.2243,
+            "logLoss": 0.64,
+            "ece": 0.0403,
+            "bias": -0.0345
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5241,
+            "brier": 0.2655,
+            "logLoss": 0.7273,
+            "ece": 0.1022,
+            "bias": 0.0672
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.65,
+            "brier": 0.2257,
+            "logLoss": 0.6486,
+            "ece": 0.0478,
+            "bias": -0.0011
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.669,
+            "brier": 0.2205,
+            "logLoss": 0.6398,
+            "ece": 0.076,
+            "bias": -0.0196
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5714,
+            "brier": 0.2471,
+            "logLoss": 0.6853,
+            "ece": 0.1004,
+            "bias": 0.0754
+          }
+        }
+      }
+    },
+    {
+      "id": "combo",
+      "name": "3 Kombination (kBoost N=15 f=1.5 + adaptive Tore k=20, bester Versuch)",
+      "config": {
+        "kBoost": {
+          "firstN": 15,
+          "factor": 1.5
+        },
+        "adaptiveGoals": {
+          "k": 20
+        }
+      },
+      "perDataset": {
+        "historical-core": {
+          "overall": {
+            "n": 2620,
+            "accuracy": 0.6156,
+            "brier": 0.2315,
+            "logLoss": 0.6551,
+            "ece": 0.0223,
+            "bias": -0.0153
+          },
+          "reg": {
+            "n": 2080,
+            "accuracy": 0.6442,
+            "brier": 0.2232,
+            "logLoss": 0.6377,
+            "ece": 0.0424,
+            "bias": -0.0364
+          },
+          "otSo": {
+            "n": 540,
+            "accuracy": 0.5056,
+            "brier": 0.2632,
+            "logLoss": 0.7221,
+            "ece": 0.1018,
+            "bias": 0.0663
+          }
+        },
+        "2026/27": {
+          "overall": {
+            "n": 180,
+            "accuracy": 0.6444,
+            "brier": 0.2208,
+            "logLoss": 0.6325,
+            "ece": 0.0584,
+            "bias": -0.0143
+          },
+          "reg": {
+            "n": 145,
+            "accuracy": 0.669,
+            "brier": 0.2142,
+            "logLoss": 0.6187,
+            "ece": 0.0727,
+            "bias": -0.0316
+          },
+          "otSo": {
+            "n": 35,
+            "accuracy": 0.5429,
+            "brier": 0.2481,
+            "logLoss": 0.6896,
+            "ece": 0.128,
+            "bias": 0.0575
+          }
+        }
+      }
     }
   ],
-  "comparisons": [],
+  "comparisons": [
+    {
+      "variant": "recal",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": 0.00045,
+          "ci95": [
+            -0.0001,
+            0.00098
+          ],
+          "pctBetter": 0.05
+        },
+        "2026/27": {
+          "n": 180,
+          "brierDelta": 0.00042,
+          "ci95": [
+            -0.00348,
+            0.00469
+          ],
+          "pctBetter": 0.422
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "otShrink",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": 0.00006,
+          "ci95": [
+            -0.00012,
+            0.00024
+          ],
+          "pctBetter": 0.246
+        },
+        "2026/27": {
+          "n": 180,
+          "brierDelta": 0.00055,
+          "ci95": [
+            -0.00016,
+            0.00115
+          ],
+          "pctBetter": 0.06
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "adaptiveGoals",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": -0.00002,
+          "ci95": [
+            -0.00008,
+            0.00006
+          ],
+          "pctBetter": 0.674
+        },
+        "2026/27": {
+          "n": 180,
+          "brierDelta": 0.00044,
+          "ci95": [
+            -0.00021,
+            0.001
+          ],
+          "pctBetter": 0.083
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "kBoost",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": -0.00018,
+          "ci95": [
+            -0.00045,
+            0.0001
+          ],
+          "pctBetter": 0.892
+        },
+        "2026/27": {
+          "n": 180,
+          "brierDelta": 0.00045,
+          "ci95": [
+            -0.0006,
+            0.00149
+          ],
+          "pctBetter": 0.189
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "teamHomeAdv",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": 0.00114,
+          "ci95": [
+            0.00031,
+            0.00196
+          ],
+          "pctBetter": 0.003
+        },
+        "2026/27": {
+          "n": 180,
+          "brierDelta": 0.00577,
+          "ci95": [
+            -0.00043,
+            0.01264
+          ],
+          "pctBetter": 0.037
+        }
+      },
+      "betterOnBothDatasets": false
+    },
+    {
+      "variant": "combo",
+      "vsBaseline": "baseline",
+      "perDataset": {
+        "historical-core": {
+          "n": 2620,
+          "brierDelta": -0.0002,
+          "ci95": [
+            -0.00047,
+            0.00011
+          ],
+          "pctBetter": 0.886
+        },
+        "2026/27": {
+          "n": 180,
+          "brierDelta": 0.00083,
+          "ci95": [
+            0.00003,
+            0.0016
+          ],
+          "pctBetter": 0.022
+        }
+      },
+      "betterOnBothDatasets": false
+    }
+  ],
   "crossCheck": {
     "note": "Baseline (dieser Motor) vs. production_reference aus public/backtest-results.json, jeweils historical core. Brier/LogLoss/Accuracy stimmen auf 4 Nachkommastellen überein (Motor reproduziert die Produktion). ECE weicht BEWUSST ab: hier 10-Bin-Heim-ECE (Plan Schritt 2), dort favoriten-gefaltete Fein-Buckets (computeFineECE) - keine Diskrepanz.",
     "baselineThis": {
