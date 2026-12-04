@@ -158,7 +158,7 @@ in `src/App.jsx` definiert.
 
 Die Logik ist mit Node's eingebautem Test-Runner abgedeckt (`node:test`,
 keine zusätzliche Abhängigkeit). `npm test` führt **alle** Suiten aus
-(zuletzt 347 Tests, vollständig offline – kein Netzwerk, keine Produktionsdaten).
+(zuletzt 411 Tests, vollständig offline – kein Netzwerk, keine Produktionsdaten).
 Einzelne Bereiche: `npm run test:dblock` (Schreib-Serialisierung),
 `npm run test:sim`, `test:scoreline`, `test:wheel`, `test:live`,
 `test:advice`, `test:prediction`, `test:backtest`. React-Seiten/Komponenten
